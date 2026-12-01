@@ -13,6 +13,8 @@
 		"@fiscal-de-bolso/auth": "workspace:*",
 		"@fiscal-de-bolso/db": "workspace:*",
 		"@hono/node-server": "^2.1.8",
+		"@hono/zod-openapi": "^1.6.3",
+		"@scalar/hono-api-reference": "^0.12.27",
 		"better-auth": "catalog:",
 		"hono": "^4.13.18",
 		"varlock": "catalog:",

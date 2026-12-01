@@ -11,6 +11,8 @@ pnpm dev
 
 Frontend: `http://localhost:3001`. Backend: `http://localhost:3000`.
 
+Documentação da API: `http://localhost:3000/reference` (Scalar) e `http://localhost:3000/openapi.json` (OpenAPI). As rotas geradas pelo Better Auth não entram automaticamente nessa especificação.
+
 Os arquivos `apps/server/.env`, `apps/web/.env` e `packages/db/.env` são locais e ignorados pelo Git. O backend precisa de `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `CORS_ORIGIN` e `DATABASE_URL`; o frontend precisa de `VITE_SERVER_URL`; o pacote de banco precisa de `DATABASE_URL` para os comandos Drizzle. Os esquemas `.env.schema` descrevem os valores. Use `pnpm db:generate` para gerar migrações e `pnpm db:migrate` para aplicá-las. As tabelas iniciais de autenticação já foram criadas no Neon.
 
 ## Deploy
