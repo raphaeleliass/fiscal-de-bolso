@@ -1,0 +1,5 @@
+import type { PublicCoercedEnvSchema } from "./env";
+
+export const ENV = {
+	VITE_SERVER_URL: import.meta.env.VITE_SERVER_URL!,
+} satisfies Pick<PublicCoercedEnvSchema, "VITE_SERVER_URL">;

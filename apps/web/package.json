@@ -1,0 +1,44 @@
+{
+	"name": "web",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "vite build",
+		"serve": "vite preview",
+		"start": "vite",
+		"check-types": "vite build && tsc --noEmit",
+		"dev:bare": "vite dev",
+		"env:generate": "varlock codegen",
+		"deploy": "vite build && cf deploy ./dist",
+		"dev": "vite dev"
+	},
+	"dependencies": {
+		"@fiscal-de-bolso/ui": "workspace:*",
+		"@tailwindcss/vite": "^4.3.5",
+		"@tanstack/react-form": "^1.33.5",
+		"@tanstack/react-router": "^1.170.46",
+		"better-auth": "catalog:",
+		"lucide-react": "catalog:",
+		"next-themes": "catalog:",
+		"react": "catalog:",
+		"react-dom": "catalog:",
+		"sonner": "catalog:",
+		"varlock": "catalog:",
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@fiscal-de-bolso/config": "workspace:*",
+		"@tanstack/react-router-devtools": "^1.167.3",
+		"@tanstack/router-plugin": "^1.169.0",
+		"@types/node": "catalog:",
+		"@types/react": "catalog:",
+		"@types/react-dom": "catalog:",
+		"@vitejs/plugin-react": "^6.3.0",
+		"cf": "1.0.0-rc.6",
+		"postcss": "^8.5.32",
+		"tailwindcss": "catalog:",
+		"typescript": "catalog:",
+		"vite": "^8.3.8"
+	}
+}
