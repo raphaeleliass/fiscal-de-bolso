@@ -1,0 +1,126 @@
+{
+	"schemaVersion": 2,
+	"generatedAt": "2026-12-01T21:58:10Z",
+	"title": "Design System: Fiscal de Bolso",
+	"extensions": {
+		"colorMeta": {
+			"dark-background": {
+				"role": "neutral",
+				"displayName": "Noite Mist",
+				"canonical": "oklch(0.148 0.004 228.8)",
+				"tonalRamp": [
+					"oklch(0.15 0.004 228.8)",
+					"oklch(0.25 0.004 228.8)",
+					"oklch(0.35 0.004 228.8)",
+					"oklch(0.45 0.004 228.8)",
+					"oklch(0.55 0.004 228.8)",
+					"oklch(0.65 0.004 228.8)",
+					"oklch(0.8 0.004 228.8)",
+					"oklch(0.95 0.004 228.8)"
+				]
+			},
+			"dark-card": {
+				"role": "neutral",
+				"displayName": "Painel carvão",
+				"canonical": "oklch(0.218 0.008 223.9)",
+				"tonalRamp": [
+					"oklch(0.15 0.008 223.9)",
+					"oklch(0.25 0.008 223.9)",
+					"oklch(0.35 0.008 223.9)",
+					"oklch(0.45 0.008 223.9)",
+					"oklch(0.55 0.008 223.9)",
+					"oklch(0.65 0.008 223.9)",
+					"oklch(0.8 0.008 223.9)",
+					"oklch(0.95 0.008 223.9)"
+				]
+			}
+		},
+		"typographyMeta": {
+			"body": {
+				"displayName": "Corpo",
+				"purpose": "Leitura, rótulos e valores em Geist Mono."
+			},
+			"heading": {
+				"displayName": "Título",
+				"purpose": "Hierarquia curta em JetBrains Mono."
+			}
+		},
+		"shadows": [],
+		"motion": [],
+		"breakpoints": []
+	},
+	"components": [
+		{
+			"name": "Botão principal Sera",
+			"kind": "button",
+			"refersTo": "button-primary",
+			"description": "Ação prioritária do botão local Sera; os componentes compartilhados anteriores permanecem distintos.",
+			"html": "<button class=\"ds-button-primary\">ADICIONAR DESPESA</button>",
+			"css": ".ds-button-primary{height:2.5rem;padding:0 1.5rem;border:1px solid transparent;border-radius:0;background:var(--primary);color:var(--primary-foreground);font:600 .75rem 'Geist Mono Variable',monospace;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}.ds-button-primary:hover{opacity:.8}.ds-button-primary:focus-visible{outline:2px solid var(--ring);outline-offset:2px}"
+		},
+		{
+			"name": "Botão outline Sera",
+			"kind": "button",
+			"refersTo": "button-outline",
+			"description": "Ação secundária com borda discreta e o mesmo tamanho do botão principal.",
+			"html": "<button class=\"ds-button-outline\">VER HISTÓRICO</button>",
+			"css": ".ds-button-outline{height:2.5rem;padding:0 1.5rem;border:1px solid var(--border);border-radius:0;background:transparent;color:var(--foreground);font:600 .75rem 'Geist Mono Variable',monospace;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}.ds-button-outline:hover{background:var(--muted)}.ds-button-outline:focus-visible{outline:2px solid var(--ring);outline-offset:2px}"
+		},
+		{
+			"name": "Cartão compartilhado",
+			"kind": "card",
+			"refersTo": "card",
+			"description": "Painel compartilhado existente; a referência escura orienta sua aplicação futura.",
+			"html": "<section class=\"ds-card\"><h2>SALDO</h2><p>Resumo do período</p></section>",
+			"css": ".ds-card{padding:1rem;border:1px solid var(--border);border-radius:0;background:var(--card);color:var(--card-foreground);font-family:'Geist Mono Variable',monospace}.ds-card h2{margin:0 0 .5rem;font:500 .875rem 'JetBrains Mono Variable',monospace}.ds-card p{margin:0;color:var(--muted-foreground);font-size:.75rem}"
+		},
+		{
+			"name": "Campo compartilhado",
+			"kind": "input",
+			"refersTo": "input",
+			"description": "Campo compacto existente com borda, foco e erro semânticos.",
+			"html": "<label class=\"ds-field\">DESCRIÇÃO<input class=\"ds-input\" placeholder=\"Ex.: mercado\"></label>",
+			"css": ".ds-field{display:grid;gap:.5rem;color:var(--foreground);font:500 .75rem 'Geist Mono Variable',monospace}.ds-input{height:2rem;padding:0 .625rem;border:1px solid var(--input);border-radius:0;background:transparent;color:var(--foreground);font:400 .75rem 'Geist Mono Variable',monospace}.ds-input:focus-visible{outline:2px solid var(--ring);outline-offset:1px}.ds-input[aria-invalid=true]{border-color:var(--destructive)}"
+		},
+		{
+			"name": "Navegação atual",
+			"kind": "nav",
+			"description": "Header simples implementado com links Home e Dashboard; a navegação financeira ainda não existe.",
+			"html": "<nav class=\"ds-nav\"><a href=\"#\">HOME</a><a href=\"#\">DASHBOARD</a></nav>",
+			"css": ".ds-nav{display:flex;gap:1rem;padding:.5rem;border-bottom:1px solid var(--border);background:var(--background);font-family:'Geist Mono Variable',monospace}.ds-nav a{color:var(--foreground);text-decoration:none}.ds-nav a:hover{text-decoration:underline}.ds-nav a:focus-visible{outline:2px solid var(--ring);outline-offset:2px}"
+		}
+	],
+	"narrative": {
+		"northStar": "Livro-caixa de precisão",
+		"overview": "A interface deve permitir consultar valores e agir com clareza, como uma ferramenta financeira confiável. O preset shadcn b3L1sXtgvo define o estilo Sera, a paleta Mist, ícones Remix, Geist Mono no corpo e JetBrains Mono em títulos. A referência anexada fixa a expressão preferida: fundo quase preto, painéis carvão, limites discretos, texto claro e controles compactos.",
+		"keyCharacteristics": [
+			"Superfícies planas em camadas de cinza frio, com alto contraste para valores e ações.",
+			"Texto monoespaçado, títulos curtos em caixa alta e ritmo compacto sem sacrificar leitura.",
+			"Geometria retangular com bordas finas; estados reconhecíveis por texto, forma e foco."
+		],
+		"rules": [
+			{
+				"name": "The Contrast Before Color Rule",
+				"body": "O valor financeiro principal e a ação prioritária recebem o maior contraste; categorias e dados auxiliares recuam para tons secundários. Não introduza cores de saldo positivo ou negativo sem definir também texto, ícone ou sinal explícito.",
+				"section": "colors"
+			},
+			{
+				"name": "The Numeric Scan Rule",
+				"body": "Saldos e transações devem alinhar números pela coluna decimal quando houver tabelas ou comparações; descrições longas não podem deslocar a leitura dos valores.",
+				"section": "typography"
+			}
+		],
+		"dos": [
+			"Usar os tokens de globals.css como fonte de cor e os modos claro/escuro existentes.",
+			"Manter valores, moeda, sinal e período inequívocos em qualquer tela financeira futura.",
+			"Verificar contraste, foco visível, navegação por teclado e legibilidade em tela estreita.",
+			"Distinguir componentes Sera novos dos componentes compartilhados anteriores até a migração ser feita."
+		],
+		"donts": [
+			"Afirmar que saldo, receitas, despesas, categorias, histórico ou gráficos já estão implementados.",
+			"Misturar ícones Remix e Lucide dentro do mesmo padrão novo sem uma decisão de migração.",
+			"Usar a imagem como autorização para inventar cores, medidas ou comportamentos ausentes do código.",
+			"Usar cor isolada para comunicar estado financeiro, erro ou seleção."
+		]
+	}
+}
