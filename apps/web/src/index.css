@@ -160,7 +160,14 @@
 	@apply mx-auto w-full max-w-md text-left;
 }
 .landing-feedback {
-	@apply min-h-5;
+	@apply flex items-start gap-2 text-sm leading-relaxed text-destructive empty:hidden;
+}
+.landing-confirmation {
+	@apply flex items-start gap-4 border border-border p-5 sm:p-6;
+}
+.landing-confirmation h3:focus-visible {
+	outline: 2px solid var(--foreground);
+	outline-offset: 4px;
 }
 .landing-footer {
 	@apply flex items-center justify-between gap-2 py-6 text-left text-sm text-muted-foreground sm:gap-4;

@@ -1,15 +1,7 @@
-import {
-	Field,
-	FieldDescription,
-	FieldGroup,
-	FieldLabel,
-} from "@fiscal-de-bolso/ui/components/field";
-import { Input } from "@fiscal-de-bolso/ui/components/input";
 import { RiArrowDownLine } from "@remixicon/react";
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { LandingLedger } from "@/components/landing-ledger";
-import { requestWaitlist } from "@/components/landing-waitlist-request";
+import { LandingWaitlistForm } from "@/components/landing-waitlist-form";
 import {
 	Accordion,
 	AccordionContent,
@@ -17,7 +9,6 @@ import {
 	AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
-import { ENV } from "@/env.public";
 import { useLandingMotion } from "@/lib/animation/use-landing-motion";
 import { authClient } from "@/lib/auth-client";
 
@@ -52,48 +43,6 @@ const plannedSteps = [
 
 function HomeComponent() {
 	const motionScope = useLandingMotion();
-	const [email, setEmail] = useState("");
-	const [status, setStatus] = useState<
-		"idle" | "loading" | "success" | "error"
-	>("idle");
-	const [errorMessage, setErrorMessage] = useState("");
-	const [invalidEmail, setInvalidEmail] = useState(false);
-
-	async function joinWaitlist(event: FormEvent<HTMLFormElement>) {
-		event.preventDefault();
-		if (status === "loading") return;
-		setStatus("loading");
-		setErrorMessage("");
-		setInvalidEmail(false);
-		try {
-			const response = await requestWaitlist(
-				`${ENV.VITE_SERVER_URL}/api/waitlist`,
-				email,
-			);
-			if (!response.ok) {
-				setInvalidEmail(response.status === 400 || response.status === 422);
-				setErrorMessage(
-					response.status === 429
-						? "Muitas tentativas de inscrição. Aguarde alguns minutos e tente novamente."
-						: response.status === 400 || response.status === 422
-							? "Confira se o e-mail está completo, como voce@exemplo.com, e tente novamente."
-							: "Não foi possível concluir a inscrição agora. Seu e-mail continua no campo; tente novamente mais tarde.",
-				);
-				setStatus("error");
-				return;
-			}
-			setStatus("success");
-			setEmail("");
-		} catch (error) {
-			setErrorMessage(
-				error instanceof DOMException && error.name === "TimeoutError"
-					? "A resposta demorou mais que o esperado. Sua inscrição não foi confirmada. Tente novamente."
-					: "Não foi possível confirmar sua inscrição. Confira sua conexão e tente novamente.",
-			);
-			setStatus("error");
-		}
-	}
-
 	return (
 		<main ref={motionScope} className="landing">
 			<section className="landing-hero" aria-labelledby="hero-title">
@@ -176,68 +125,7 @@ function HomeComponent() {
 					</p>
 				</header>
 				<div className="landing-form">
-					<form onSubmit={joinWaitlist}>
-						<FieldGroup>
-							<Field>
-								<FieldLabel htmlFor="waitlist-email">Seu e-mail</FieldLabel>
-								<Input
-									id="waitlist-email"
-									type="email"
-									name="email"
-									variant="comfortable"
-									autoComplete="email"
-									required
-									maxLength={254}
-									value={email}
-									readOnly={status === "loading"}
-									aria-describedby="waitlist-help waitlist-feedback"
-									aria-invalid={invalidEmail || undefined}
-									onInvalid={() => {
-										setInvalidEmail(true);
-										setStatus("error");
-										setErrorMessage(
-											"Confira se o e-mail está completo, como voce@exemplo.com, e tente novamente.",
-										);
-									}}
-									onChange={(event) => {
-										setEmail(event.target.value);
-										setInvalidEmail(false);
-										setStatus("idle");
-										setErrorMessage("");
-									}}
-									placeholder="voce@exemplo.com"
-								/>
-								<FieldDescription id="waitlist-help">
-									Usaremos seu e-mail só para avisar sobre o acesso. Você pode
-									removê-lo da lista quando quiser.{" "}
-									<Link
-										to="/privacidade"
-										className="underline underline-offset-4"
-									>
-										Como tratamos seu e-mail
-									</Link>
-								</FieldDescription>
-								<FieldDescription
-									id="waitlist-feedback"
-									aria-live="polite"
-									className="landing-feedback"
-								>
-									{status === "success"
-										? "Seu e-mail está na lista de espera."
-										: status === "error"
-											? errorMessage
-											: ""}
-								</FieldDescription>
-							</Field>
-							<Field>
-								<Button type="submit" size="lg" disabled={status === "loading"}>
-									{status === "loading"
-										? "Enviando…"
-										: "Entrar na lista de espera"}
-								</Button>
-							</Field>
-						</FieldGroup>
-					</form>
+					<LandingWaitlistForm />
 				</div>
 			</section>
 
