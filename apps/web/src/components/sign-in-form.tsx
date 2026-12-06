@@ -1,146 +1,188 @@
-import { Button } from "@fiscal-de-bolso/ui/components/button";
+import {
+	Card,
+	CardContent,
+	CardDescription,
+	CardFooter,
+	CardHeader,
+	CardTitle,
+} from "@fiscal-de-bolso/ui/components/card";
 import { Input } from "@fiscal-de-bolso/ui/components/input";
 import { Label } from "@fiscal-de-bolso/ui/components/label";
 import { useForm } from "@tanstack/react-form";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { toast } from "sonner";
 import z from "zod";
+import { Button } from "@/components/ui/button";
 
 import { authClient } from "@/lib/auth-client";
-
 import Loader from "./loader";
 
 export default function SignInForm({
+	hasInvite,
 	onSwitchToSignUp,
 }: {
+	hasInvite: boolean;
 	onSwitchToSignUp: () => void;
 }) {
-	const navigate = useNavigate({
-		from: "/",
-	});
+	const [error, setError] = useState("");
+	const navigate = useNavigate({ from: "/" });
 	const { isPending } = authClient.useSession();
-
 	const form = useForm({
-		defaultValues: {
-			email: "",
-			password: "",
-		},
+		defaultValues: { email: "", password: "" },
 		onSubmit: async ({ value }) => {
-			await authClient.signIn.email(
-				{
-					email: value.email,
-					password: value.password,
+			setError("");
+			await authClient.signIn.email(value, {
+				onSuccess: () => {
+					navigate({ to: "/dashboard" });
+					toast.success("Login realizado");
 				},
-				{
-					onSuccess: () => {
-						navigate({
-							to: "/dashboard",
-						});
-						toast.success("Sign in successful");
-					},
-					onError: (error) => {
-						toast.error(error.error.message || error.error.statusText);
-					},
+				onError: () => {
+					setError(
+						"Não foi possível entrar. Confira seu e-mail e sua senha e tente novamente. Se precisar de ajuda, responda à mensagem em que recebeu seu convite.",
+					);
 				},
-			);
+			});
 		},
 		validators: {
 			onSubmit: z.object({
-				email: z.email("Invalid email address"),
-				password: z.string().min(8, "Password must be at least 8 characters"),
+				email: z.email("Informe um e-mail válido."),
+				password: z
+					.string()
+					.min(8, "Informe sua senha de pelo menos 8 caracteres."),
 			}),
 		},
 	});
 
-	if (isPending) {
-		return <Loader />;
-	}
+	if (isPending) return <Loader label="Verificando sessão…" />;
 
 	return (
-		<div className="mx-auto mt-10 w-full max-w-md p-6">
-			<h1 className="mb-6 text-center text-3xl font-bold">Welcome Back</h1>
-
-			<form
-				onSubmit={(e) => {
-					e.preventDefault();
-					e.stopPropagation();
-					form.handleSubmit();
-				}}
-				className="space-y-4"
-			>
-				<div>
+		<Card className="w-full">
+			<CardHeader>
+				<CardTitle>
+					<h1>Entrar na conta</h1>
+				</CardTitle>
+				<CardDescription>
+					Use seu e-mail e sua senha para continuar.
+				</CardDescription>
+			</CardHeader>
+			<CardContent>
+				{error && (
+					<p role="alert" className="text-destructive mb-4 text-sm">
+						{error}
+					</p>
+				)}
+				<form
+					id="sign-in-form"
+					onSubmit={(event) => {
+						event.preventDefault();
+						form.handleSubmit();
+					}}
+					className="flex flex-col gap-5"
+				>
 					<form.Field name="email">
 						{(field) => (
-							<div className="space-y-2">
-								<Label htmlFor={field.name}>Email</Label>
+							<div className="flex flex-col gap-2">
+								<Label htmlFor="sign-in-email">E-mail</Label>
 								<Input
-									id={field.name}
+									variant="comfortable"
+									id="sign-in-email"
 									name={field.name}
 									type="email"
+									autoComplete="email"
+									required
 									value={field.state.value}
 									onBlur={field.handleBlur}
-									onChange={(e) => field.handleChange(e.target.value)}
+									onChange={(event) => field.handleChange(event.target.value)}
+									aria-invalid={field.state.meta.errors.length > 0}
+									aria-describedby={
+										field.state.meta.errors.length
+											? "sign-in-email-error"
+											: undefined
+									}
 								/>
-								{field.state.meta.errors.map((error) => (
-									<p key={error?.message} className="text-red-500">
-										{error?.message}
+								{field.state.meta.errors.length > 0 && (
+									<p
+										id="sign-in-email-error"
+										className="text-destructive text-xs"
+										role="alert"
+									>
+										{field.state.meta.errors[0]?.message}
 									</p>
-								))}
+								)}
 							</div>
 						)}
 					</form.Field>
-				</div>
-
-				<div>
 					<form.Field name="password">
 						{(field) => (
-							<div className="space-y-2">
-								<Label htmlFor={field.name}>Password</Label>
+							<div className="flex flex-col gap-2">
+								<div className="flex items-center justify-between gap-3">
+									<Label htmlFor="sign-in-password">Senha</Label>
+									<Link
+										to="/forgot-password"
+										className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex min-h-11 items-center text-xs underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+									>
+										Esqueci minha senha
+									</Link>
+								</div>
 								<Input
-									id={field.name}
+									variant="comfortable"
+									id="sign-in-password"
 									name={field.name}
 									type="password"
+									autoComplete="current-password"
+									required
 									value={field.state.value}
 									onBlur={field.handleBlur}
-									onChange={(e) => field.handleChange(e.target.value)}
+									onChange={(event) => field.handleChange(event.target.value)}
+									aria-invalid={field.state.meta.errors.length > 0}
+									aria-describedby={
+										field.state.meta.errors.length
+											? "sign-in-password-error"
+											: undefined
+									}
 								/>
-								{field.state.meta.errors.map((error) => (
-									<p key={error?.message} className="text-red-500">
-										{error?.message}
+								{field.state.meta.errors.length > 0 && (
+									<p
+										id="sign-in-password-error"
+										className="text-destructive text-xs"
+										role="alert"
+									>
+										{field.state.meta.errors[0]?.message}
 									</p>
-								))}
+								)}
 							</div>
 						)}
 					</form.Field>
-				</div>
-
-				<form.Subscribe
-					selector={(state) => ({
-						canSubmit: state.canSubmit,
-						isSubmitting: state.isSubmitting,
-					})}
-				>
-					{({ canSubmit, isSubmitting }) => (
-						<Button
-							type="submit"
-							className="w-full"
-							disabled={!canSubmit || isSubmitting}
-						>
-							{isSubmitting ? "Submitting..." : "Sign In"}
+					<form.Subscribe
+						selector={(state) => ({
+							canSubmit: state.canSubmit,
+							isSubmitting: state.isSubmitting,
+						})}
+					>
+						{({ canSubmit, isSubmitting }) => (
+							<Button
+								size="lg"
+								type="submit"
+								disabled={!canSubmit || isSubmitting}
+								className="w-full"
+							>
+								{isSubmitting ? "Entrando…" : "Entrar"}
+							</Button>
+						)}
+					</form.Subscribe>
+				</form>
+			</CardContent>
+			{hasInvite && (
+				<CardFooter>
+					<p className="text-muted-foreground text-xs">
+						Recebeu um convite?{" "}
+						<Button type="button" variant="link" onClick={onSwitchToSignUp}>
+							Criar conta
 						</Button>
-					)}
-				</form.Subscribe>
-			</form>
-
-			<div className="mt-4 text-center">
-				<Button
-					variant="link"
-					onClick={onSwitchToSignUp}
-					className="text-indigo-600 hover:text-indigo-800"
-				>
-					Need an account? Sign Up
-				</Button>
-			</div>
-		</div>
+					</p>
+				</CardFooter>
+			)}
+		</Card>
 	);
 }
