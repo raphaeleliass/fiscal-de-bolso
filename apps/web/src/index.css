@@ -85,6 +85,9 @@
 .ledger-message {
 	@apply bg-primary text-primary-foreground flex items-baseline gap-4 px-3 py-2 text-sm tabular-nums;
 }
+.ledger-bot-reply {
+	@apply border-border bg-card text-foreground flex items-center gap-2 self-start border px-3 py-2 text-sm tabular-nums;
+}
 .ledger-message-meta {
 	@apply inline-flex items-center gap-1 text-xs opacity-70;
 }
@@ -115,6 +118,9 @@
 }
 .ledger figcaption {
 	@apply border-border border-t px-5 py-4 text-xs sm:px-6;
+}
+.ledger figcaption {
+	text-wrap: pretty;
 }
 
 /* Planned steps: ruled rows instead of a card grid. */

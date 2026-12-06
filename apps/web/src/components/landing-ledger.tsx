@@ -1,4 +1,8 @@
-import { RiArrowDownLine, RiCheckDoubleLine } from "@remixicon/react";
+import {
+	RiArrowDownLine,
+	RiCheckDoubleLine,
+	RiCheckLine,
+} from "@remixicon/react";
 import { useRef } from "react";
 import { gsap, useGSAP } from "@/lib/animation/gsap";
 import { motion, motionAllowed } from "@/lib/animation/tokens";
@@ -27,16 +31,28 @@ function useLedgerMotion() {
 					"[data-ledger-message]",
 				);
 				const rows = gsap.utils.toArray<HTMLElement>("[data-ledger-row]");
-				const timeline = gsap.timeline({ delay: motion.duration.entrance });
+				const botReply = gsap.utils.toArray<HTMLElement>(
+					"[data-ledger-bot-reply]",
+				);
+				const { startDelay, messageInterval, rowOffset, botReplyOffset } =
+					motion.ledger;
+				const timeline = gsap.timeline({ delay: startDelay });
 
+				// Each message and its row overlap with the next pair, so the three
+				// expenses read as one quick sequence rather than three waits.
 				messages.forEach((message, index) => {
+					const messageStart = index * messageInterval;
+					timeline.from(
+						message,
+						{
+							opacity: 0,
+							y: motion.travel.message,
+							duration: motion.duration.message,
+							ease: motion.ease.entrance,
+						},
+						messageStart,
+					);
 					const row = rows[index];
-					timeline.from(message, {
-						opacity: 0,
-						y: motion.travel.message,
-						duration: motion.duration.message,
-						ease: motion.ease.entrance,
-					});
 					if (!row) return;
 					timeline.from(
 						row,
@@ -45,7 +61,7 @@ function useLedgerMotion() {
 							duration: motion.duration.message,
 							ease: motion.ease.entrance,
 						},
-						`+=${motion.replyDelay}`,
+						messageStart + rowOffset,
 					);
 					timeline.from(
 						row,
@@ -58,6 +74,18 @@ function useLedgerMotion() {
 						"<",
 					);
 				});
+
+				const lastMessageStart = (messages.length - 1) * messageInterval;
+				timeline.from(
+					botReply,
+					{
+						opacity: 0,
+						y: motion.travel.message,
+						duration: motion.duration.message,
+						ease: motion.ease.entrance,
+					},
+					lastMessageStart + botReplyOffset,
+				);
 			});
 			return () => media.revert();
 		},
@@ -67,6 +95,8 @@ function useLedgerMotion() {
 	return scope;
 }
 
+const lastExpense = illustrativeExpenses.at(-1);
+
 export function LandingLedger() {
 	const scope = useLedgerMotion();
 
@@ -74,7 +104,7 @@ export function LandingLedger() {
 		<figure ref={scope} className="ledger" aria-labelledby="ledger-caption">
 			<div className="ledger-region">
 				<p className="ledger-region-label">No Telegram</p>
-				<ol className="ledger-chat" aria-label="Mensagens enviadas ao bot">
+				<ol className="ledger-chat" aria-label="Conversa com o bot">
 					{illustrativeExpenses.map(({ sentAt, description, amount }) => (
 						<li key={sentAt} className="ledger-message" data-ledger-message>
 							<span>
@@ -86,6 +116,20 @@ export function LandingLedger() {
 							</span>
 						</li>
 					))}
+					{lastExpense ? (
+						// Mirrors the bot's real text reply, without the category, which the
+						// landing page doesn't promise.
+						<li className="ledger-bot-reply" data-ledger-bot-reply>
+							<span className="sr-only">Resposta do bot: </span>
+							<RiCheckLine aria-hidden="true" size={14} />
+							<span>
+								Despesa registrada:{" "}
+								<span className="whitespace-nowrap">
+									R$ {lastExpense.amount} · {lastExpense.description}
+								</span>
+							</span>
+						</li>
+					) : null}
 				</ol>
 			</div>
 

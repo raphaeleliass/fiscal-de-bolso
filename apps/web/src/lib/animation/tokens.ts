@@ -16,6 +16,14 @@ export const motion = {
 	overlap: 0.42,
 	replyDelay: 0.22,
 	historyDelay: 0.12,
+	// Hero ledger: the whole message -> record -> reply loop should finish in
+	// about a second, before most people are done reading the headline.
+	ledger: {
+		startDelay: 0.15,
+		messageInterval: 0.22,
+		rowOffset: 0.14,
+		botReplyOffset: 0.18,
+	},
 	travel: {
 		line: 108,
 		rise: 14,
