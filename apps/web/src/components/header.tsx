@@ -12,6 +12,9 @@ import UserMenu from "./user-menu";
 export default function Header() {
 	const pathname = useLocation().pathname;
 	const landingPage = pathname === "/";
+	// These pages carry their own area nav, which already links back to the ledger.
+	const hasAreaNav =
+		pathname.startsWith("/dashboard") || pathname.startsWith("/admin");
 	const authPage = ["/login", "/forgot-password", "/reset-password"].includes(
 		pathname,
 	);
@@ -38,7 +41,7 @@ export default function Header() {
 					>
 						Fiscal de Bolso
 					</Link>
-					{!publicPage && pathname !== "/dashboard" && (
+					{!publicPage && !hasAreaNav && (
 						<Link
 							to="/dashboard"
 							className="inline-flex min-h-11 items-center text-sm underline-offset-4 hover:underline"
