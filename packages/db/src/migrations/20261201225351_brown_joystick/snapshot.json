@@ -1,0 +1,68 @@
+{
+	"type": "diff",
+	"version": "9",
+	"dialect": "postgres",
+	"id": "4f4767ab-f155-407f-88bc-1273ded02f8f",
+	"prevIds": ["00328cbe-6f80-4c1e-9e19-177a5dd8662d"],
+	"footprints": [
+		{
+			"statementType": "add_column",
+			"statementTarget": ["column", "public", "telegram_link", "telegram_name"],
+			"writes": [
+				"s|col|public.telegram_link.telegram_name",
+				"n|col|public.telegram_link.telegram_name",
+				"e|col|public.telegram_link.telegram_name"
+			],
+			"reads": ["n|tbl|public.telegram_link", "n|sch|public"]
+		},
+		{
+			"statementType": "add_column",
+			"statementTarget": [
+				"column",
+				"public",
+				"telegram_link",
+				"telegram_username"
+			],
+			"writes": [
+				"s|col|public.telegram_link.telegram_username",
+				"n|col|public.telegram_link.telegram_username",
+				"e|col|public.telegram_link.telegram_username"
+			],
+			"reads": ["n|tbl|public.telegram_link", "n|sch|public"]
+		}
+	],
+	"deltas": [
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "telegram_link",
+				"name": "telegram_name",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		},
+		{
+			"op": "create",
+			"row": {
+				"schema": "public",
+				"table": "telegram_link",
+				"name": "telegram_username",
+				"type": "text",
+				"typeSchema": null,
+				"notNull": false,
+				"dimensions": 0,
+				"default": null,
+				"generated": null,
+				"identity": null,
+				"entityType": "columns"
+			}
+		}
+	]
+}

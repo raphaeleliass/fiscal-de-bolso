@@ -1,0 +1,64 @@
+{
+	"type": "base",
+	"version": "9",
+	"dialect": "postgres",
+	"id": "da06b9ed-c86c-4d72-b2b2-fba0a665b4dc",
+	"prevIds": ["00000000-0000-0000-0000-000000000000"],
+	"footprints": [
+		{
+			"statementType": "create_table",
+			"statementTarget": ["table", "public", "waitlist"],
+			"writes": [
+				"s|tbl|public.waitlist",
+				"n|tbl|public.waitlist",
+				"e|tbl|public.waitlist",
+				"n|rel|public.waitlist",
+				"n|type|public.waitlist",
+				"n|rel|public.waitlist_pkey"
+			],
+			"reads": ["n|sch|public"]
+		}
+	],
+	"ddl": [
+		{
+			"schema": "public",
+			"name": "waitlist",
+			"isRlsEnabled": false,
+			"entityType": "tables"
+		},
+		{
+			"schema": "public",
+			"table": "waitlist",
+			"name": "email",
+			"type": "text",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": null,
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "public",
+			"table": "waitlist",
+			"name": "created_at",
+			"type": "timestamp",
+			"typeSchema": null,
+			"notNull": true,
+			"dimensions": 0,
+			"default": "now()",
+			"generated": null,
+			"identity": null,
+			"entityType": "columns"
+		},
+		{
+			"schema": "public",
+			"table": "waitlist",
+			"name": "waitlist_pkey",
+			"columns": ["email"],
+			"nameExplicit": false,
+			"entityType": "pks"
+		}
+	]
+}
