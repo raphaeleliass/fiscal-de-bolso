@@ -1,35 +1,29 @@
-import { Button } from "@fiscal-de-bolso/ui/components/button";
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuTrigger,
-} from "@fiscal-de-bolso/ui/components/dropdown-menu";
-import { Moon, Sun } from "lucide-react";
+import { RiMoonLine, RiSunLine } from "@remixicon/react";
+import { useEffect } from "react";
 
 import { useTheme } from "@/components/theme-provider";
+import { Button } from "@/components/ui/button";
 
 export function ModeToggle() {
-	const { setTheme } = useTheme();
+	const { theme, setTheme } = useTheme();
+	const nextTheme = theme === "light" ? "dark" : "light";
+
+	useEffect(() => {
+		if (theme === "system") setTheme("dark");
+	}, [theme, setTheme]);
 
 	return (
-		<DropdownMenu>
-			<DropdownMenuTrigger render={<Button variant="outline" size="icon" />}>
-				<Sun className="h-[1.2rem] w-[1.2rem] scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
-				<Moon className="absolute h-[1.2rem] w-[1.2rem] scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0" />
-				<span className="sr-only">Toggle theme</span>
-			</DropdownMenuTrigger>
-			<DropdownMenuContent align="end">
-				<DropdownMenuItem onClick={() => setTheme("light")}>
-					Light
-				</DropdownMenuItem>
-				<DropdownMenuItem onClick={() => setTheme("dark")}>
-					Dark
-				</DropdownMenuItem>
-				<DropdownMenuItem onClick={() => setTheme("system")}>
-					System
-				</DropdownMenuItem>
-			</DropdownMenuContent>
-		</DropdownMenu>
+		<Button
+			type="button"
+			variant="outline"
+			size="icon-lg"
+			aria-label={
+				nextTheme === "light" ? "Ativar tema claro" : "Ativar tema escuro"
+			}
+			onClick={() => setTheme(nextTheme)}
+		>
+			<RiMoonLine aria-hidden="true" className="dark:hidden" />
+			<RiSunLine aria-hidden="true" className="hidden dark:block" />
+		</Button>
 	);
 }

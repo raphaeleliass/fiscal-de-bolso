@@ -1,1 +1,232 @@
 @import "@fiscal-de-bolso/ui/globals.css";
+
+/* Landing typography uses the same semantic tokens as shadcn. */
+@layer base {
+	.landing h1 {
+		@apply font-heading text-2xl leading-tight font-medium tracking-tight text-balance text-foreground sm:text-5xl;
+	}
+	.landing h2 {
+		@apply font-heading text-2xl leading-tight font-medium tracking-tight text-balance text-foreground sm:text-4xl;
+	}
+	.landing h3 {
+		@apply font-heading text-lg leading-snug font-medium text-foreground;
+	}
+	.landing h4 {
+		@apply font-heading text-base leading-snug font-semibold text-foreground;
+	}
+	.landing h5,
+	.landing h6 {
+		@apply font-heading text-sm leading-snug font-semibold text-foreground;
+	}
+	.landing p {
+		@apply text-base leading-relaxed font-normal text-muted-foreground;
+	}
+	.landing label {
+		@apply text-sm leading-normal font-medium text-foreground;
+	}
+	.landing small,
+	.landing figcaption {
+		@apply text-sm leading-relaxed font-normal text-muted-foreground;
+	}
+	.landing strong {
+		@apply font-semibold text-foreground;
+	}
+}
+
+/* Legacy component motion is disabled only on the landing, including its header. */
+[data-landing] *,
+[data-landing] *::before,
+[data-landing] *::after {
+	@apply animate-none transition-none duration-0;
+}
+[data-landing] [data-slot="button"]:active {
+	translate: none;
+}
+
+/* Hero: the promise on the left, the ledger proving it on the right. */
+.landing {
+	@apply mx-auto w-full min-h-0 min-w-0 max-w-6xl px-5 sm:px-8;
+}
+.landing-hero {
+	@apply grid grid-cols-1 items-center gap-12 py-10 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:gap-16;
+}
+.landing-intro {
+	@apply flex min-w-0 flex-col items-start gap-6 text-left;
+}
+.landing h1 {
+	text-wrap: balance;
+}
+.landing-headline-accent {
+	@apply block text-muted-foreground;
+}
+.landing-lead {
+	@apply max-w-xl text-base leading-relaxed text-pretty sm:text-lg;
+}
+.landing-actions {
+	@apply mt-2 flex flex-wrap items-center gap-x-6 gap-y-3;
+}
+.landing-action-label {
+	@apply pointer-events-none inline-flex items-center gap-2;
+}
+.landing .landing-status {
+	@apply text-sm;
+}
+
+/* Ledger: flat Mist panels, square edges, values aligned on the decimal column. */
+.ledger {
+	@apply border-border bg-card flex min-w-0 flex-col border;
+}
+.ledger-region {
+	@apply flex flex-col gap-4 p-5 sm:p-6;
+}
+.landing .ledger-region-label {
+	@apply font-heading text-foreground text-xs leading-normal font-medium tracking-widest uppercase;
+}
+.ledger-chat {
+	@apply flex flex-col items-end gap-2;
+}
+.ledger-message {
+	@apply bg-primary text-primary-foreground flex items-baseline gap-4 px-3 py-2 text-sm tabular-nums;
+}
+.ledger-message-meta {
+	@apply inline-flex items-center gap-1 text-xs opacity-70;
+}
+.ledger-handoff {
+	@apply border-border text-muted-foreground flex items-center gap-2 border-y border-dashed px-5 py-2 text-xs sm:px-6;
+}
+.ledger-table {
+	@apply w-full border-collapse text-sm tabular-nums;
+}
+.ledger-table th {
+	@apply text-muted-foreground border-border border-b pb-2 text-left text-xs font-normal;
+}
+.ledger-table td {
+	@apply border-border text-foreground border-b py-3;
+}
+.ledger-table tr:last-child td {
+	@apply border-b-0;
+}
+.ledger-table td:first-child,
+.ledger-table th:first-child {
+	@apply text-muted-foreground w-16 pr-4;
+}
+.ledger-table .ledger-amount {
+	@apply text-right whitespace-nowrap;
+}
+.ledger-table td.ledger-amount {
+	@apply font-semibold;
+}
+.ledger figcaption {
+	@apply border-border border-t px-5 py-4 text-xs sm:px-6;
+}
+
+/* Planned steps: ruled rows instead of a card grid. */
+.landing-steps {
+	@apply border-border mx-auto grid max-w-3xl grid-cols-1 border-t;
+}
+.landing-step {
+	@apply border-border grid grid-cols-1 gap-x-8 gap-y-2 border-b py-6 sm:grid-cols-[7rem_minmax(0,1fr)];
+}
+.landing-step-channel {
+	@apply font-heading text-muted-foreground text-xs leading-7 tracking-widest uppercase sm:row-span-2;
+}
+.landing-step p {
+	@apply max-w-xl;
+}
+.landing-section {
+	@apply scroll-mt-8 py-16 sm:py-20;
+}
+[data-section-reveal]:focus-within {
+	opacity: 1 !important;
+	transform: none !important;
+}
+.landing-section-heading {
+	@apply mx-auto mb-10 flex max-w-3xl flex-col items-stretch gap-6 text-left;
+}
+.landing-section-heading > .landing-kicker,
+.landing-section-heading > h2 {
+	@apply mx-auto text-center;
+}
+.landing-section-heading > p {
+	@apply max-w-2xl;
+}
+.landing-section-heading-centered > p {
+	@apply mx-auto text-center;
+}
+.landing-faq-body {
+	@apply mx-auto w-full max-w-3xl;
+}
+.landing-form {
+	@apply mx-auto w-full max-w-md text-left;
+}
+.landing-feedback {
+	@apply min-h-5;
+}
+.landing-footer {
+	@apply flex items-center justify-between gap-2 py-6 text-left text-sm text-muted-foreground sm:gap-4;
+}
+
+.landing-footer > [data-slot="button"] {
+	@apply shrink-0 pr-0 pl-1 text-[0.6875rem] tracking-normal whitespace-nowrap;
+}
+
+/* Central typography roles for the landing's shadcn components. */
+.landing [data-slot="card-title"] {
+	@apply text-base leading-snug font-semibold text-foreground;
+}
+.landing [data-slot="card-description"] {
+	@apply text-base leading-relaxed font-normal text-muted-foreground;
+}
+.landing [data-slot="accordion-trigger"] {
+	@apply text-base leading-relaxed font-medium;
+}
+.landing [data-slot="accordion-content"] {
+	@apply text-base leading-relaxed;
+}
+.landing [data-slot="field-description"] {
+	@apply text-sm leading-relaxed font-normal;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	:root:active-view-transition-type(public-route)::view-transition {
+		pointer-events: none;
+	}
+	:root:active-view-transition-type(public-route)::view-transition-group(root),
+	:root:active-view-transition-type(public-route)::view-transition-new(root) {
+		animation: none;
+	}
+	:root:active-view-transition-type(public-route)::view-transition-old(root) {
+		z-index: 1;
+		mix-blend-mode: normal;
+		animation: route-exit var(--route-exit-timing) both;
+	}
+}
+
+@keyframes route-exit {
+	to {
+		opacity: 0;
+	}
+}
+
+/* Keep reading and interaction available at the first paint, independent of motion. */
+.landing p,
+.landing [data-slot="card-description"] {
+	text-wrap: pretty;
+}
+[data-landing] :is(a, button, input):focus-visible {
+	outline: 2px solid var(--foreground);
+	outline-offset: 4px;
+}
+.landing [data-slot="input"] {
+	border-color: var(--muted-foreground);
+}
+.landing [data-slot="input"][aria-invalid="true"] {
+	border-color: var(--destructive);
+}
+
+#waitlist-help a {
+	@apply mt-3 block;
+}
+#lista-de-espera [data-slot="field"] {
+	@apply gap-3;
+}
