@@ -68,9 +68,6 @@
 .landing-action-label {
 	@apply pointer-events-none inline-flex items-center gap-2;
 }
-.landing .landing-status {
-	@apply text-sm;
-}
 
 /* Ledger: flat Mist panels, square edges, values aligned on the decimal column. */
 .ledger {
@@ -132,6 +129,9 @@
 }
 .landing-step p {
 	@apply max-w-xl;
+}
+.landing-reason {
+	@apply sm:grid-cols-1;
 }
 .landing-section {
 	@apply scroll-mt-8 py-16 sm:py-20;

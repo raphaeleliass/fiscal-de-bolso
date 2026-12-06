@@ -25,19 +25,37 @@ const plannedSteps = [
 		channel: "Telegram",
 		title: "Envie o gasto ao bot",
 		description:
-			"Mande o valor e a descrição na conversa, na hora em que pagar, sem abrir a web.",
+			"Você vai mandar o valor e a descrição na conversa, na hora em que pagar, sem abrir a web.",
 	},
 	{
 		channel: "Web",
 		title: "Encontre um gasto",
 		description:
-			"Você poderá buscar despesas por descrição ou valor no seu histórico.",
+			"Você vai poder buscar despesas por descrição ou valor no seu histórico.",
 	},
 	{
 		channel: "Web",
 		title: "Corrija o que precisar",
 		description:
-			"Você poderá ajustar o valor e a descrição de um registro pela web.",
+			"Você vai poder ajustar o valor e a descrição de um registro pela web.",
+	},
+];
+
+const telegramReasons = [
+	{
+		title: "Nenhum app novo para abrir",
+		description:
+			"O registro acontece numa conversa do Telegram, o mesmo aplicativo em que você já troca mensagens.",
+	},
+	{
+		title: "Na hora, não no fim do mês",
+		description:
+			"Anotar no momento do pagamento evita reconstruir o mês de memória e esquecer o café de terça.",
+	},
+	{
+		title: "Sem acesso ao seu banco",
+		description:
+			"O Fiscal de Bolso não pede senha nem conexão com a sua conta bancária. Você decide o que registrar.",
 	},
 ];
 
@@ -48,14 +66,15 @@ function HomeComponent() {
 			<section className="landing-hero" aria-labelledby="hero-title">
 				<div className="landing-intro">
 					<h1 id="hero-title">
-						Anote seus gastos no Telegram.{" "}
+						Anote cada gasto no Telegram, na hora.{" "}
 						<span className="landing-headline-accent">
-							Confira seus gastos na web.
+							Confira tudo na web depois.
 						</span>
 					</h1>
 					<p className="landing-lead">
-						Envie o valor e a descrição ao bot. A despesa entra no seu
-						histórico, pronta para você conferir na web.
+						O Fiscal de Bolso está em desenvolvimento e vai abrir por convite.
+						Quando abrir, você vai mandar o valor e a descrição ao bot, e o
+						registro vai aparecer no seu histórico na web.
 					</p>
 					<div className="landing-actions">
 						<Button
@@ -82,9 +101,6 @@ function HomeComponent() {
 							</span>
 						</Button>
 					</div>
-					<p className="landing-status">
-						Em desenvolvimento. O primeiro acesso será por convite.
-					</p>
 				</div>
 				<LandingLedger />
 			</section>
@@ -113,6 +129,28 @@ function HomeComponent() {
 			</section>
 
 			<section
+				id="por-que-telegram"
+				className="landing-section"
+				aria-labelledby="reasons-title"
+			>
+				<header className="landing-section-heading landing-section-heading-centered">
+					<h2 id="reasons-title">Por que no Telegram</h2>
+					<p>
+						Um registro só ajuda se for feito. Por isso o caminho para anotar um
+						gasto precisa ser o mais curto possível.
+					</p>
+				</header>
+				<ul className="landing-steps">
+					{telegramReasons.map(({ title, description }) => (
+						<li key={title} className="landing-step landing-reason">
+							<h3>{title}</h3>
+							<p>{description}</p>
+						</li>
+					))}
+				</ul>
+			</section>
+
+			<section
 				id="lista-de-espera"
 				className="landing-section"
 				aria-labelledby="waitlist-title"
@@ -120,8 +158,8 @@ function HomeComponent() {
 				<header className="landing-section-heading landing-section-heading-centered">
 					<h2 id="waitlist-title">Entre na lista de espera</h2>
 					<p>
-						O acesso depende de convite e aprovação. A inscrição não libera uma
-						conta.
+						Deixe seu e-mail e avisamos quando houver vaga. O acesso abre por
+						convite, e cada conta passa por aprovação.
 					</p>
 				</header>
 				<div className="landing-form">
@@ -142,9 +180,9 @@ function HomeComponent() {
 						<AccordionItem value="faq-1">
 							<AccordionTrigger>Quando posso começar a usar?</AccordionTrigger>
 							<AccordionContent>
-								O Fiscal de Bolso está em desenvolvimento. O acesso depende de
-								convite e aprovação; a inscrição na lista não garante uma data
-								de acesso.
+								Ainda não há data. Os convites vão para quem está na lista de
+								espera, e cada conta passa por aprovação antes do primeiro
+								acesso.
 							</AccordionContent>
 						</AccordionItem>
 						<AccordionItem value="faq-2">
@@ -153,8 +191,8 @@ function HomeComponent() {
 							</AccordionTrigger>
 							<AccordionContent>
 								Sim, para registrar. O envio de despesas foi pensado para a
-								conversa com o bot do Telegram. A web servirá para consultar e
-								organizar o que você registrou.
+								conversa com o bot do Telegram. A web vai servir para consultar
+								e organizar o que você registrou.
 							</AccordionContent>
 						</AccordionItem>
 						<AccordionItem value="faq-3">
@@ -162,9 +200,8 @@ function HomeComponent() {
 								Meus gastos do banco aparecem automaticamente?
 							</AccordionTrigger>
 							<AccordionContent>
-								Não há importação automática de gastos bancários no fluxo
-								apresentado. Você registra cada despesa enviando uma mensagem ao
-								bot do Telegram.
+								Não. O Fiscal de Bolso não se conecta ao seu banco. Você
+								registra cada despesa enviando uma mensagem ao bot do Telegram.
 							</AccordionContent>
 						</AccordionItem>
 					</Accordion>
