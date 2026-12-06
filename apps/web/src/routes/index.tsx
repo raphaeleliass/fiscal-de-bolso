@@ -91,6 +91,7 @@ function HomeComponent() {
 						<Button
 							variant="link"
 							size="lg"
+							className="px-0"
 							nativeButton={false}
 							role="link"
 							render={<a href="#como-funciona" />}
