@@ -124,8 +124,9 @@
 }
 
 /* Planned steps: ruled rows instead of a card grid. */
+/* The section's own rule frames the list, so it carries no outer borders. */
 .landing-steps {
-	@apply border-border mx-auto grid max-w-3xl grid-cols-1 border-t;
+	@apply grid grid-cols-1;
 }
 .landing-step {
 	@apply border-border grid grid-cols-1 gap-x-8 gap-y-2 border-b py-6 sm:grid-cols-[7rem_minmax(0,1fr)];
@@ -136,34 +137,35 @@
 .landing-step p {
 	@apply max-w-xl;
 }
+.landing-step:first-child {
+	@apply pt-0;
+}
+.landing-step:last-child {
+	@apply border-b-0 pb-0;
+}
 .landing-reason {
 	@apply sm:grid-cols-1;
 }
+/* Sections share the hero's left edge. On wide screens each reads like a
+   ledger entry: the heading in the left column, the content in the right. */
 .landing-section {
-	@apply scroll-mt-8 py-16 sm:py-20;
+	@apply border-border scroll-mt-8 border-t py-14 sm:py-16 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16;
 }
 [data-section-reveal]:focus-within {
 	opacity: 1 !important;
 	transform: none !important;
 }
 .landing-section-heading {
-	@apply mx-auto mb-10 flex max-w-3xl flex-col items-stretch gap-6 text-left;
+	@apply mb-8 flex max-w-xl flex-col gap-4 text-left lg:mb-0;
 }
-.landing-section-heading > .landing-kicker,
-.landing-section-heading > h2 {
-	@apply mx-auto text-center;
-}
-.landing-section-heading > p {
-	@apply max-w-2xl;
-}
-.landing-section-heading-centered > p {
-	@apply mx-auto text-center;
+.landing .landing-section-heading > h2 {
+	@apply lg:text-3xl;
 }
 .landing-faq-body {
-	@apply mx-auto w-full max-w-3xl;
+	@apply w-full;
 }
 .landing-form {
-	@apply mx-auto w-full max-w-md text-left;
+	@apply w-full max-w-md text-left;
 }
 .landing-feedback {
 	@apply flex items-start gap-2 text-sm leading-relaxed text-destructive empty:hidden;

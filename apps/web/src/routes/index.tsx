@@ -111,7 +111,7 @@ function HomeComponent() {
 				className="landing-section"
 				aria-labelledby="steps-title"
 			>
-				<header className="landing-section-heading landing-section-heading-centered">
+				<header className="landing-section-heading">
 					<h2 id="steps-title">Como vai funcionar</h2>
 					<p>
 						A primeira versão terá um caminho curto: registrar no Telegram e
@@ -134,7 +134,7 @@ function HomeComponent() {
 				className="landing-section"
 				aria-labelledby="reasons-title"
 			>
-				<header className="landing-section-heading landing-section-heading-centered">
+				<header className="landing-section-heading">
 					<h2 id="reasons-title">Por que no Telegram</h2>
 					<p>
 						Um registro só ajuda se for feito. Por isso o caminho para anotar um
@@ -156,7 +156,7 @@ function HomeComponent() {
 				className="landing-section"
 				aria-labelledby="waitlist-title"
 			>
-				<header className="landing-section-heading landing-section-heading-centered">
+				<header className="landing-section-heading">
 					<h2 id="waitlist-title">Entre na lista de espera</h2>
 					<p>
 						Deixe seu e-mail e avisamos quando houver vaga. O acesso abre por
