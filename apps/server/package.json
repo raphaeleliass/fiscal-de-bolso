@@ -7,7 +7,9 @@
 		"check-types": "tsc --noEmit",
 		"dev": "tsx watch src/dev.ts",
 		"env:generate": "varlock codegen",
-		"auth:generate": "varlock run -- pnpm dlx auth@latest generate --config src/services.ts --output ../../packages/db/src/schema/auth.ts --yes"
+		"auth:generate": "varlock run -- pnpm dlx auth@latest generate --config src/services.ts --output ../../packages/db/src/schema/auth.ts --yes",
+		"bootstrap:admin": "node --import tsx src/bootstrap-admin.ts",
+		"telegram:webhook": "node --import tsx src/setup-telegram-webhook.ts"
 	},
 	"dependencies": {
 		"@fiscal-de-bolso/auth": "workspace:*",
@@ -16,6 +18,8 @@
 		"@hono/zod-openapi": "^1.6.3",
 		"@scalar/hono-api-reference": "^0.12.27",
 		"better-auth": "catalog:",
+		"drizzle-orm": "catalog:",
+		"grammy": "^1.48.0",
 		"hono": "^4.13.18",
 		"varlock": "catalog:",
 		"zod": "catalog:"
