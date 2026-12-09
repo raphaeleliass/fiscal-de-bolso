@@ -17,6 +17,11 @@ const percentFormat = new Intl.NumberFormat("pt-BR", {
 	maximumFractionDigits: 0,
 });
 
+// A small category rounds to "0%", which reads as nothing spent.
+function formatShare(share: number) {
+	return share > 0 && share < 0.005 ? "<1%" : percentFormat.format(share);
+}
+
 /**
  * Where the month's money went, and the way to narrow the ledger to one
  * category. Bars are one neutral tone: the amounts carry the meaning.
@@ -29,7 +34,8 @@ export function CategoryBreakdown({
 }: CategoryBreakdownProps) {
 	const isWideScreen = useMediaQuery("(min-width: 640px)");
 	const [isExpanded, setIsExpanded] = useState(false);
-	const collapsedCount = isWideScreen ? 6 : 3;
+	// Phones keep the list short so the ledger starts near the top.
+	const collapsedCount = isWideScreen ? 6 : 2;
 	const largestTotal = totals[0]?.totalCents ?? 0;
 	const isCollapsed = !isExpanded && totals.length > collapsedCount + 1;
 	const selectedTotal = totals.find(
@@ -47,9 +53,18 @@ export function CategoryBreakdown({
 	if (totals.length === 0) return null;
 
 	return (
-		<section aria-labelledby="category-breakdown-title">
-			<h2 id="category-breakdown-title" className="sr-only">
-				Gastos por categoria
+		<section
+			aria-labelledby="category-breakdown-title"
+			className="flex flex-col gap-1"
+		>
+			<h2
+				id="category-breakdown-title"
+				className="text-muted-foreground px-1 text-xs"
+			>
+				Por categoria
+				<span aria-hidden="true"> · </span>
+				<span className="sr-only">, </span>
+				escolha uma para filtrar
 			</h2>
 			<ul className="flex flex-col">
 				{visibleTotals.map((total) => {
@@ -70,8 +85,10 @@ export function CategoryBreakdown({
 									onSelectCategory(isSelected ? undefined : filterValue)
 								}
 								className={cn(
-									"group hover:bg-muted/60 focus-visible:outline-foreground grid min-h-11 w-full grid-cols-[minmax(0,1fr)_3rem_minmax(6rem,auto)] items-center gap-x-3 px-1 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 sm:min-h-9 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_3rem_8.5rem] sm:gap-x-4",
-									isSelected && "bg-muted",
+									"group hover:bg-muted/50 focus-visible:outline-foreground grid min-h-11 w-full grid-cols-[minmax(0,1fr)_3rem_minmax(6rem,auto)] items-center gap-x-3 px-1 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 sm:min-h-9 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_3rem_8.5rem] sm:gap-x-4",
+									// The rule on the left sets the selection apart from hover.
+									isSelected &&
+										"bg-muted shadow-[inset_3px_0_0_var(--color-foreground)]",
 									isDimmed && "text-muted-foreground",
 								)}
 							>
@@ -102,7 +119,7 @@ export function CategoryBreakdown({
 									/>
 								</span>
 								<span className="text-muted-foreground text-right text-xs tabular-nums">
-									{percentFormat.format(share)}
+									{formatShare(share)}
 								</span>
 								<span className="text-right font-medium tabular-nums">
 									{formatCurrency(total.totalCents)}
@@ -117,7 +134,7 @@ export function CategoryBreakdown({
 					type="button"
 					aria-expanded={isExpanded}
 					onClick={() => setIsExpanded(!isExpanded)}
-					className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground min-h-11 px-1 text-sm underline underline-offset-4 focus-visible:outline-2 sm:min-h-9"
+					className="text-muted-foreground hover:text-foreground focus-visible:outline-foreground min-h-11 self-start px-1 text-sm underline underline-offset-4 focus-visible:outline-2 sm:min-h-9"
 				>
 					{isExpanded
 						? "Mostrar menos"
