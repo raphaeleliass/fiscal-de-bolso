@@ -55,7 +55,9 @@ export function CategoryBreakdown({
 				{visibleTotals.map((total) => {
 					const filterValue = total.category ?? uncategorizedLabel;
 					const isSelected = selectedCategory === filterValue;
-					const isDimmed = selectedCategory !== undefined && !isSelected;
+					// Dim only against a selection that is on screen; a filter this
+					// month has no entries for would otherwise grey out every row.
+					const isDimmed = selectedTotal !== undefined && !isSelected;
 					const share = monthTotalCents
 						? total.totalCents / monthTotalCents
 						: 0;

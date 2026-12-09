@@ -160,14 +160,11 @@ function LedgerPage() {
 					earliestMonthKey === undefined ||
 					nextMonthKey < earliestMonthKey;
 				if (isOutOfRange) return current;
-				// A category the new month doesn't have would show an empty list.
-				const keepsCategory = expensesInMonth(allExpenses, nextMonthKey).some(
-					(expense) => matchesCategoryFilter(expense, current.categoria),
-				);
+				// The category filter stays, so one category can be compared across
+				// months; a month without it says so instead of showing nothing.
 				return {
 					...current,
 					mes: nextMonthKey === currentMonthKey ? undefined : nextMonthKey,
-					categoria: keepsCategory ? current.categoria : undefined,
 				};
 			},
 		});
@@ -417,12 +414,27 @@ function LedgerPage() {
 							search.categoria && (
 								<ListSummary
 									label={filteredLabel(search.categoria, listedExpenses.length)}
-									totalCents={sumCents(listedExpenses)}
+									totalCents={
+										listedExpenses.length > 0
+											? sumCents(listedExpenses)
+											: undefined
+									}
 									clearLabel="Ver todas"
 									onClear={() => handleSelectCategory(undefined)}
 								/>
 							)
 						)}
+
+						{!isSearching &&
+							search.categoria &&
+							monthExpenses.length > 0 &&
+							listedExpenses.length === 0 && (
+								<p className="max-w-prose px-1 text-sm text-pretty">
+									{search.categoria === uncategorizedLabel
+										? `Tudo categorizado em ${formatMonthName(monthKey)}.`
+										: `Nenhum lançamento em ${search.categoria} em ${formatMonthName(monthKey)}.`}
+								</p>
+							)}
 
 						{isSearching && listedExpenses.length === 0 && (
 							<p className="text-muted-foreground max-w-prose px-1 text-sm text-pretty">
