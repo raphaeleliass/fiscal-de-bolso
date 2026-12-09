@@ -176,8 +176,8 @@ export function TelegramConnection() {
 				</p>
 			) : status === "rejected" ? (
 				<p className="text-muted-foreground max-w-prose text-sm">
-					Um administrador recusou esta conexão. Gere um novo link para tentar
-					de novo.
+					Um administrador recusou esta conexão. Se não souber o motivo, fale
+					com quem administra o Fiscal de Bolso antes de gerar um novo link.
 				</p>
 			) : !link ? (
 				<p className="text-muted-foreground max-w-prose text-sm">
@@ -274,13 +274,13 @@ export function TelegramConnection() {
 					{pendingConfirmation === "unlink" ? (
 						<InlineConfirm
 							tone="destructive"
-							question={`Desvincular ${identity || "a conta do Telegram"}? ${
+							question={
 								isApproved
-									? "Novas despesas deixarão de ser registradas pelo bot."
-									: "A solicitação atual será encerrada."
-							}`}
-							confirmLabel="Desvincular"
-							busyLabel="Desvinculando…"
+									? `Desvincular ${identity || "a conta do Telegram"}? Novas despesas deixarão de ser registradas pelo bot.`
+									: `Cancelar a conexão${identity ? ` de ${identity}` : " com o Telegram"}? A solicitação atual será encerrada.`
+							}
+							confirmLabel={isApproved ? "Desvincular" : "Cancelar conexão"}
+							busyLabel={isApproved ? "Desvinculando…" : "Cancelando…"}
 							cancelLabel="Manter"
 							isBusy={isBusy}
 							onConfirm={unlink}
@@ -294,7 +294,8 @@ export function TelegramConnection() {
 							className="text-destructive px-0 hover:bg-transparent hover:underline"
 							onClick={() => setPendingConfirmation("unlink")}
 						>
-							Desvincular Telegram
+							{/* Nothing is linked until approval: before it, this cancels. */}
+							{isApproved ? "Desvincular Telegram" : "Cancelar conexão"}
 						</Button>
 					)}
 				</div>
