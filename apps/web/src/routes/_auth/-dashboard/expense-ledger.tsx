@@ -41,22 +41,9 @@ export function ExpenseLedger({
 			(monthTotals.get(dayMonthKey(day)) ?? 0) + day.totalCents,
 		);
 
-	const hasBotEntries = days.some((day) => day.expenses.some(isRecordedByBot));
-
 	let remainingRows = visibleCount;
 	return (
 		<div className="flex flex-col">
-			{hasBotEntries && (
-				// Explains the row marker once. Screen readers already hear
-				// "pelo Telegram" in each row's name, so this stays visual.
-				<p
-					aria-hidden="true"
-					className="text-muted-foreground flex items-center gap-1.5 px-1 pb-2 text-xs"
-				>
-					<RiTelegram2Line className="size-3.5" />
-					Registrada pelo Telegram
-				</p>
-			)}
 			{days.map((day, dayIndex) => {
 				if (remainingRows <= 0) return null;
 				const dayExpenses = day.expenses.slice(0, remainingRows);

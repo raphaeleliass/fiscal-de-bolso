@@ -19,11 +19,13 @@ import {
 	createSearchMatcher,
 	type Expense,
 	groupExpensesByDay,
+	isRecordedByBot,
 	suggestCategories,
 	suggestCategoriesFor,
 } from "./-dashboard/expense";
 import { ExpenseLedger } from "./-dashboard/expense-ledger";
 import { ExpenseSheet } from "./-dashboard/expense-sheet";
+import { LedgerFooter } from "./-dashboard/ledger-footer";
 import { LedgerSkeleton } from "./-dashboard/ledger-skeleton";
 import { LedgerToolbar } from "./-dashboard/ledger-toolbar";
 import {
@@ -550,26 +552,15 @@ function LedgerPage() {
 							</Button>
 						)}
 
-						{isTelegramConnected && currentAccount?.telegramBotUrl && (
-							// A quiet reminder of the bot's format for whoever forgot it.
-							<p className="text-muted-foreground border-border flex flex-wrap items-center gap-x-2 border-t px-1 pt-3 text-xs">
-								<RiTelegram2Line aria-hidden="true" className="size-3.5" />
-								<span>
-									No Telegram, mande{" "}
-									<code className="bg-muted text-foreground px-1 py-0.5 whitespace-nowrap">
-										12,50 Café
-									</code>
-								</span>
-								<span aria-hidden="true">·</span>
-								<a
-									href={currentAccount.telegramBotUrl}
-									target="_blank"
-									rel="noreferrer"
-									className="text-foreground focus-visible:outline-foreground inline-flex min-h-11 items-center underline underline-offset-4 focus-visible:outline-2 sm:min-h-9"
-								>
-									Abrir bot
-								</a>
-							</p>
+						{listedExpenses.length > 0 && (
+							<LedgerFooter
+								botUrl={
+									isTelegramConnected
+										? (currentAccount?.telegramBotUrl ?? undefined)
+										: undefined
+								}
+								hasBotEntries={listedExpenses.some(isRecordedByBot)}
+							/>
 						)}
 					</section>
 					{/* Keeps the last rows clear of the docked phone button. */}
