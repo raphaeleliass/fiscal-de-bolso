@@ -43,9 +43,23 @@ export default function Header() {
 					<Link
 						// Signed in, the brand leads home to the ledger, not the landing page.
 						to={publicPage ? "/" : "/dashboard"}
-						className="font-heading focus-visible:outline-ring inline-flex min-h-11 items-center text-sm font-medium whitespace-nowrap underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 sm:text-base"
+						className="focus-visible:outline-ring inline-flex min-h-11 items-center focus-visible:outline-2 focus-visible:outline-offset-4"
 					>
-						Fiscal de Bolso
+						{/* One wordmark per theme; the hidden one is out of the accessibility tree. */}
+						<img
+							src="/logo-nome-preto.svg"
+							alt="Fiscal de Bolso"
+							width={154}
+							height={28}
+							className="h-6 w-auto sm:h-7 dark:hidden"
+						/>
+						<img
+							src="/logo-nome-branco.svg"
+							alt="Fiscal de Bolso"
+							width={154}
+							height={28}
+							className="hidden h-6 w-auto sm:h-7 dark:block"
+						/>
 					</Link>
 					{!publicPage && !hasAreaNav && (
 						<Link
