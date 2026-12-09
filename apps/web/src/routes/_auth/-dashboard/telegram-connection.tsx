@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { useAction } from "@/lib/use-action";
 import { cn } from "@/lib/utils";
 import { useAccount } from "./account-context";
+import { BotMessageGuide } from "./bot-message-guide";
 import { useTelegramStartLink } from "./use-telegram-start-link";
 
 const expiryTimeFormat = new Intl.DateTimeFormat("pt-BR", {
@@ -156,10 +157,7 @@ export function TelegramConnection() {
 				)}
 			</dl>
 			{isApproved ? (
-				<p className="text-muted-foreground max-w-prose text-sm">
-					Envie o valor em reais seguido da descrição. Exemplo:{" "}
-					<strong className="whitespace-nowrap">12,50 Café</strong>.
-				</p>
+				<BotMessageGuide />
 			) : isExpired ? (
 				<p className="text-muted-foreground max-w-prose text-sm">
 					Gere outro link para reiniciar a conexão.
