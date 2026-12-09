@@ -29,12 +29,17 @@ const Toaster = ({ ...props }: ToasterProps) => {
 					"--normal-bg": "var(--popover)",
 					"--normal-text": "var(--popover-foreground)",
 					"--normal-border": "var(--border)",
-					"--border-radius": "var(--radius)",
+					// Square like every other surface in the system.
+					"--border-radius": "0px",
 				} as React.CSSProperties
 			}
 			toastOptions={{
 				classNames: {
-					toast: "cn-toast",
+					// Sonner ships its own font and shadow; the app's font and a
+					// plain border keep toasts in the same flat world.
+					toast: "cn-toast font-sans! shadow-none!",
+					actionButton:
+						"rounded-none! h-auto! min-h-9 max-sm:min-h-11 px-3! text-xs! font-semibold! tracking-widest uppercase",
 				},
 			}}
 			{...props}
