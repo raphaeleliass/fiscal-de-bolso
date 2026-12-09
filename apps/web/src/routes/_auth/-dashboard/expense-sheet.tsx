@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/sheet";
 import { api } from "@/lib/api";
 import { setBottomEdgeCovered } from "@/lib/toast-placement";
-import { CategoryInput } from "./category-input";
+import { CategorySelect } from "./category-select";
 import {
 	centsToAmountInput,
 	combineDateAndTime,
@@ -319,16 +319,17 @@ export function ExpenseSheet({
 						/>
 						<Field>
 							<FieldLabel htmlFor="expense-category">Categoria</FieldLabel>
-							<CategoryInput
+							<CategorySelect
 								id="expense-category"
+								allowNone
 								value={values.category}
 								onValueChange={(category) => updateField("category", category)}
-								suggestions={categorySuggestions}
-								readOnly={isBusy}
+								categories={categorySuggestions}
+								disabled={isBusy}
 								aria-describedby="expense-category-help"
 							/>
 							<FieldDescription id="expense-category-help">
-								Opcional. Escolha uma da lista ou digite uma nova.
+								Opcional. Para uma que ainda não existe, escolha Nova categoria.
 							</FieldDescription>
 						</Field>
 					</FieldGroup>

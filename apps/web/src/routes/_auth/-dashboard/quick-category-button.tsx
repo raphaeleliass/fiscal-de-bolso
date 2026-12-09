@@ -8,7 +8,7 @@ import {
 	PopoverTrigger,
 } from "@/components/ui/popover";
 import { api } from "@/lib/api";
-import { CategoryInput } from "./category-input";
+import { type CategoryOrigin, CategorySelect } from "./category-select";
 import type { Expense } from "./expense";
 import { uncategorizedLabel } from "./month";
 
@@ -16,7 +16,7 @@ type QuickCategoryButtonProps = {
 	expense: Expense;
 	/** Most likely first, for this expense. */
 	suggestions: string[];
-	/** Every known category, offered as the person types another one. */
+	/** Every known category, listed under "Outra categoria". */
 	allCategories: string[];
 	onCategorized: (
 		updatedExpense: Expense,
@@ -40,6 +40,7 @@ export function QuickCategoryButton({
 }: QuickCategoryButtonProps) {
 	const [isOpen, setIsOpen] = useState(false);
 	const [customCategory, setCustomCategory] = useState("");
+	const [isTypingCustom, setIsTypingCustom] = useState(false);
 	const [isSaving, setIsSaving] = useState(false);
 	const [errorMessage, setErrorMessage] = useState("");
 	const triggerRef = useRef<HTMLButtonElement>(null);
@@ -48,6 +49,16 @@ export function QuickCategoryButton({
 	const chips = [
 		...new Set([...(currentCategory ? [currentCategory] : []), ...suggestions]),
 	].slice(0, quickSuggestionCount);
+	const otherCategories = allCategories.filter(
+		(category) => !chips.includes(category),
+	);
+
+	// Picking from the list saves at once, like a chip; a typed name waits
+	// for Salvar.
+	function handleOtherCategoryChange(category: string, origin: CategoryOrigin) {
+		if (origin === "list") void saveCategory(category);
+		else setCustomCategory(category);
+	}
 
 	// A saved row can leave the list (inside the "Sem categoria" filter), taking
 	// its trigger with it. Focus then moves to the trigger that took its place,
@@ -112,6 +123,7 @@ export function QuickCategoryButton({
 				if (nextIsOpen) {
 					hasJustSaved.current = false;
 					setCustomCategory("");
+					setIsTypingCustom(false);
 					setErrorMessage("");
 				}
 			}}
@@ -163,29 +175,32 @@ export function QuickCategoryButton({
 						);
 					})}
 				</div>
-				<form onSubmit={handleCustomSubmit} className="flex gap-2">
+				<form onSubmit={handleCustomSubmit} className="flex items-start gap-2">
 					<label htmlFor={`quick-category-${expense.id}`} className="sr-only">
 						Outra categoria
 					</label>
 					<div className="min-w-0 flex-1">
-						<CategoryInput
+						<CategorySelect
 							id={`quick-category-${expense.id}`}
 							size="compact"
 							placeholder="Outra categoria"
-							suggestions={allCategories}
-							readOnly={isSaving}
+							categories={otherCategories}
+							disabled={isSaving}
 							value={customCategory}
-							onValueChange={setCustomCategory}
+							onValueChange={handleOtherCategoryChange}
+							onTypingChange={setIsTypingCustom}
 						/>
 					</div>
-					<Button
-						type="submit"
-						size="sm"
-						disabled={isSaving || !customCategory.trim()}
-						className="min-h-11 sm:min-h-9"
-					>
-						{isSaving ? "Salvando…" : "Salvar"}
-					</Button>
+					{isTypingCustom && (
+						<Button
+							type="submit"
+							size="sm"
+							disabled={isSaving || !customCategory.trim()}
+							className="min-h-11 sm:min-h-9"
+						>
+							{isSaving ? "Salvando…" : "Salvar"}
+						</Button>
+					)}
 				</form>
 				{errorMessage && (
 					<p
