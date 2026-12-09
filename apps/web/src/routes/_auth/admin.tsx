@@ -12,7 +12,7 @@ import {
 	waitlistQueryOptions,
 } from "./-admin/admin-queries";
 import { AdminSection } from "./-admin/admin-section";
-import { InviteForm } from "./-admin/invite-form";
+import { InviteForm, type InvitePrefill } from "./-admin/invite-form";
 import { MemberRequests } from "./-admin/member-requests";
 import { TelegramLinkRequests } from "./-admin/telegram-link-requests";
 import { WaitlistEntries } from "./-admin/waitlist-entries";
@@ -66,7 +66,9 @@ function AdminWorkspace() {
 	const links = useQuery(telegramLinksQueryOptions);
 	const waitlist = useQuery(waitlistQueryOptions);
 	const notice = useStatusNotice();
-	const [inviteEmail, setInviteEmail] = useState("");
+	const [invitePrefill, setInvitePrefill] = useState<InvitePrefill | null>(
+		null,
+	);
 	const inviteEmailInputRef = useRef<HTMLInputElement>(null);
 
 	const pendingMemberCount =
@@ -78,7 +80,7 @@ function AdminWorkspace() {
 		members.data !== undefined && links.data !== undefined;
 
 	function handlePrepareInvite(email: string) {
-		setInviteEmail(email);
+		setInvitePrefill({ email });
 		inviteEmailInputRef.current?.focus();
 		inviteEmailInputRef.current?.scrollIntoView({ block: "center" });
 	}
@@ -114,8 +116,7 @@ function AdminWorkspace() {
 				summary="O convite chega por e-mail e vale por 48 horas."
 			>
 				<InviteForm
-					email={inviteEmail}
-					onEmailChange={setInviteEmail}
+					prefill={invitePrefill}
 					emailInputRef={inviteEmailInputRef}
 					notice={notice}
 				/>

@@ -1,5 +1,8 @@
+import { zodResolver } from "@hookform/resolvers/zod";
 import { RiCheckLine, RiErrorWarningLine } from "@remixicon/react";
-import { type FormEvent, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import {
 	Popover,
@@ -26,6 +29,16 @@ type QuickCategoryButtonProps = {
 
 // Few enough to scan at a glance; the field below covers everything else.
 const quickSuggestionCount = 4;
+
+const newCategorySchema = z.object({
+	category: z
+		.string()
+		.trim()
+		.min(1, "Informe o nome da categoria.")
+		.max(60, "Use até 60 caracteres."),
+});
+
+type NewCategoryValues = z.infer<typeof newCategorySchema>;
 const triggerSelector = "[data-category-trigger]";
 
 /**
@@ -39,7 +52,16 @@ export function QuickCategoryButton({
 	onCategorized,
 }: QuickCategoryButtonProps) {
 	const [isOpen, setIsOpen] = useState(false);
-	const [customCategory, setCustomCategory] = useState("");
+	const newCategoryForm = useForm<NewCategoryValues>({
+		resolver: zodResolver(newCategorySchema),
+		defaultValues: { category: "" },
+	});
+	const customCategory = useWatch({
+		control: newCategoryForm.control,
+		name: "category",
+	});
+	const customCategoryError =
+		newCategoryForm.formState.errors.category?.message;
 	const [isTypingCustom, setIsTypingCustom] = useState(false);
 	const updateExpense = useUpdateExpense();
 	const isSaving = updateExpense.isPending;
@@ -58,7 +80,10 @@ export function QuickCategoryButton({
 	// for Salvar.
 	function handleOtherCategoryChange(category: string, origin: CategoryOrigin) {
 		if (origin === "list") void saveCategory(category);
-		else setCustomCategory(category);
+		else
+			newCategoryForm.setValue("category", category, {
+				shouldValidate: newCategoryForm.formState.isSubmitted,
+			});
 	}
 
 	// A saved row can leave the list (inside the "Sem categoria" filter), taking
@@ -106,9 +131,8 @@ export function QuickCategoryButton({
 		}
 	}
 
-	function handleCustomSubmit(event: FormEvent<HTMLFormElement>) {
-		event.preventDefault();
-		void saveCategory(customCategory);
+	function handleNewCategorySubmit({ category }: NewCategoryValues) {
+		void saveCategory(category);
 	}
 
 	return (
@@ -118,7 +142,7 @@ export function QuickCategoryButton({
 				setIsOpen(nextIsOpen);
 				if (nextIsOpen) {
 					hasJustSaved.current = false;
-					setCustomCategory("");
+					newCategoryForm.reset();
 					setIsTypingCustom(false);
 					setErrorMessage("");
 				}
@@ -171,7 +195,11 @@ export function QuickCategoryButton({
 						);
 					})}
 				</div>
-				<form onSubmit={handleCustomSubmit} className="flex items-start gap-2">
+				<form
+					onSubmit={newCategoryForm.handleSubmit(handleNewCategorySubmit)}
+					noValidate
+					className="flex items-start gap-2"
+				>
 					<label htmlFor={`quick-category-${expense.id}`} className="sr-only">
 						Outra categoria
 					</label>
@@ -198,7 +226,7 @@ export function QuickCategoryButton({
 						</Button>
 					)}
 				</form>
-				{errorMessage && (
+				{(customCategoryError ?? errorMessage) && (
 					<p
 						role="alert"
 						className="text-destructive flex items-start gap-2 text-xs"
@@ -207,7 +235,7 @@ export function QuickCategoryButton({
 							aria-hidden="true"
 							className="mt-0.5 size-3.5 shrink-0"
 						/>
-						{errorMessage}
+						{customCategoryError ?? errorMessage}
 					</p>
 				)}
 			</PopoverContent>
