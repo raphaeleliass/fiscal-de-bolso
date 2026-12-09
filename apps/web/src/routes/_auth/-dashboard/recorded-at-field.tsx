@@ -4,8 +4,17 @@ import {
 	FieldLabel,
 } from "@fiscal-de-bolso/ui/components/field";
 import { Input } from "@fiscal-de-bolso/ui/components/input";
-import type { Ref } from "react";
+import { RiCalendarLine } from "@remixicon/react";
+import { type Ref, useState } from "react";
+import { ptBR } from "react-day-picker/locale";
 import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import {
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
+} from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 import { localDayKey, shiftDays } from "./expense";
 
 export type RecordedAtValue = { dayKey: string; timeKey: string };
@@ -15,10 +24,22 @@ type RecordedAtFieldProps = {
 	onChange: (value: RecordedAtValue) => void;
 	error?: string;
 	readOnly?: boolean;
-	dateInputRef?: Ref<HTMLInputElement>;
+	dateInputRef?: Ref<HTMLButtonElement>;
 };
 
 const errorId = "expense-recorded-at-error";
+const earliestDay = new Date(2000, 0, 1);
+const dayLabelFormat = new Intl.DateTimeFormat("pt-BR", {
+	day: "numeric",
+	month: "short",
+	year: "numeric",
+});
+
+/** "2026-12-09" as local midnight, the way the calendar counts days. */
+function dayKeyToDate(dayKey: string) {
+	const [year, month, day] = dayKey.split("-").map(Number);
+	return new Date(year, month - 1, day);
+}
 
 // Late entries are usually from today or yesterday, so those are one tap away;
 // anything older goes through the date input.
@@ -35,9 +56,15 @@ export function RecordedAtField({
 		{ label: "Hoje", dayKey: todayKey },
 		{ label: "Ontem", dayKey: localDayKey(shiftDays(today, -1)) },
 	];
+	const [isCalendarOpen, setIsCalendarOpen] = useState(false);
 	const isInvalid = Boolean(error);
-	// Native date and time pickers follow the page theme only with color-scheme.
-	const nativePickerTheme = "[color-scheme:light] dark:[color-scheme:dark]";
+	const selectedDay = value.dayKey ? dayKeyToDate(value.dayKey) : undefined;
+
+	function handleDaySelect(day: Date | undefined) {
+		if (!day) return;
+		onChange({ ...value, dayKey: localDayKey(day) });
+		setIsCalendarOpen(false);
+	}
 
 	return (
 		<Field data-invalid={isInvalid || undefined}>
@@ -63,23 +90,41 @@ export function RecordedAtField({
 				})}
 			</div>
 			<div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
-				<Input
-					ref={dateInputRef}
-					id="expense-date"
-					type="date"
-					variant="comfortable"
-					required
-					max={todayKey}
-					min="2000-01-01"
-					readOnly={readOnly}
-					aria-invalid={isInvalid || undefined}
-					aria-describedby={isInvalid ? errorId : undefined}
-					className={`tabular-nums ${nativePickerTheme}`}
-					value={value.dayKey}
-					onChange={(event) =>
-						onChange({ ...value, dayKey: event.target.value })
-					}
-				/>
+				{/* A calendar instead of the native date input: iOS sizes that input
+				    on its own terms and it spilled over the time field. */}
+				<Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
+					<PopoverTrigger
+						render={
+							<Button
+								ref={dateInputRef}
+								id="expense-date"
+								type="button"
+								variant="outline"
+								disabled={readOnly}
+								aria-invalid={isInvalid || undefined}
+								aria-describedby={isInvalid ? errorId : undefined}
+								className="aria-invalid:border-destructive h-11 justify-between px-3 text-base font-normal tracking-normal normal-case tabular-nums"
+							/>
+						}
+					>
+						{selectedDay ? dayLabelFormat.format(selectedDay) : "Escolher dia"}
+						<RiCalendarLine
+							aria-hidden="true"
+							className="text-muted-foreground size-4"
+						/>
+					</PopoverTrigger>
+					<PopoverContent align="start" className="w-auto p-0">
+						<Calendar
+							mode="single"
+							locale={ptBR}
+							selected={selectedDay}
+							defaultMonth={selectedDay}
+							onSelect={handleDaySelect}
+							disabled={[{ after: today }, { before: earliestDay }]}
+							className="[--cell-size:--spacing(10)] sm:[--cell-size:--spacing(9)]"
+						/>
+					</PopoverContent>
+				</Popover>
 				<label htmlFor="expense-time" className="sr-only">
 					Horário
 				</label>
@@ -91,7 +136,12 @@ export function RecordedAtField({
 					readOnly={readOnly}
 					aria-invalid={isInvalid || undefined}
 					aria-describedby={isInvalid ? errorId : undefined}
-					className={`tabular-nums ${nativePickerTheme}`}
+					// Without appearance-none, iOS gives the time input its own width
+					// and it ignores the column. color-scheme themes the native picker.
+					className={cn(
+						"min-w-0 appearance-none tabular-nums [color-scheme:light] dark:[color-scheme:dark]",
+						"[&::-webkit-date-and-time-value]:text-left",
+					)}
 					value={value.timeKey}
 					onChange={(event) =>
 						onChange({ ...value, timeKey: event.target.value })

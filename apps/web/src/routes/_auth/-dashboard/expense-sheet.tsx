@@ -135,7 +135,7 @@ export function ExpenseSheet({
 	const [serverError, setServerError] = useState("");
 	const amountInputRef = useRef<HTMLInputElement>(null);
 	const descriptionInputRef = useRef<HTMLInputElement>(null);
-	const dateInputRef = useRef<HTMLInputElement>(null);
+	const dateInputRef = useRef<HTMLButtonElement>(null);
 	const titleRef = useRef<HTMLHeadingElement>(null);
 
 	const hasRecordedAtChanged =
