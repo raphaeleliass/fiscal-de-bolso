@@ -130,12 +130,15 @@ export function TelegramConnection() {
 		>
 			<dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-sm">
 				<dt className="text-muted-foreground">Situação</dt>
-				<dd role="status" className="font-semibold wrap-anywhere">
-					{isExpired
-						? "Link expirado"
-						: link
-							? telegramStatusLabel[link.status]
-							: "Não conectado"}
+				<dd className="font-semibold wrap-anywhere">
+					{/* A role on the dd itself would break the list's semantics. */}
+					<span role="status">
+						{isExpired
+							? "Link expirado"
+							: link
+								? telegramStatusLabel[link.status]
+								: "Não conectado"}
+					</span>
 				</dd>
 				{identity && (
 					<>
