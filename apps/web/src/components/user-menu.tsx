@@ -35,7 +35,6 @@ export default function UserMenu() {
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger
-				aria-label="Minha conta"
 				render={
 					<Button
 						variant="outline"
@@ -45,17 +44,26 @@ export default function UserMenu() {
 				}
 			>
 				<RiAccountCircleLine aria-hidden="true" className="sm:hidden" />
+				{/* Phones show only the icon; wider screens name the account, and
+				    that visible name is also what the button is called. */}
+				<span className="sr-only sm:hidden">Minha conta</span>
 				<span className="hidden max-w-40 truncate sm:inline">
 					{session.user.name}
 				</span>
 			</DropdownMenuTrigger>
-			<DropdownMenuContent className="bg-card">
+			<DropdownMenuContent
+				// Wide enough for the email instead of matching the trigger's width.
+				className="bg-card w-auto max-w-[calc(100vw-2.5rem)] min-w-(--anchor-width)"
+			>
 				<DropdownMenuGroup>
-					<DropdownMenuLabel>Minha conta</DropdownMenuLabel>
+					<DropdownMenuLabel className="flex flex-col gap-0.5">
+						<span className="text-foreground font-medium">
+							{session.user.name}
+						</span>
+						<span className="truncate">{session.user.email}</span>
+					</DropdownMenuLabel>
 					<DropdownMenuSeparator />
-					<DropdownMenuItem>{session.user.email}</DropdownMenuItem>
 					<DropdownMenuItem
-						variant="destructive"
 						onClick={() => {
 							authClient.signOut({
 								fetchOptions: {
