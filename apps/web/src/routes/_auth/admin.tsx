@@ -1,16 +1,17 @@
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { LoadState } from "@/components/load-state";
 import { buttonVariants } from "@/components/ui/button";
+import { isApprovedAdmin } from "@/lib/account";
+import { useAccountQuery } from "@/lib/account-query";
+import { useStatusNotice } from "@/lib/status-notice";
 import {
-	type CurrentAccount,
-	isApprovedAdmin,
-	type TelegramLink,
-} from "@/lib/account";
-import { useResource } from "@/lib/api";
-import { useAction } from "@/lib/use-action";
+	membersQueryOptions,
+	telegramLinksQueryOptions,
+	waitlistQueryOptions,
+} from "./-admin/admin-queries";
 import { AdminSection } from "./-admin/admin-section";
-import type { Member, WaitlistEntry } from "./-admin/admin-types";
 import { InviteForm } from "./-admin/invite-form";
 import { MemberRequests } from "./-admin/member-requests";
 import { TelegramLinkRequests } from "./-admin/telegram-link-requests";
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/_auth/admin")({
 });
 
 function AdminPage() {
-	const account = useResource<CurrentAccount>("/api/access/me");
+	const account = useAccountQuery();
 
 	return (
 		<main
@@ -31,7 +32,7 @@ function AdminPage() {
 			className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-5 py-5 sm:gap-8 sm:px-8 sm:py-8"
 		>
 			{account.data === undefined ? (
-				<LoadState resource={account} skeletonRows={3} />
+				<LoadState query={account} skeletonRows={3} />
 			) : isApprovedAdmin(account.data) ? (
 				<>
 					<AreaNav
@@ -61,10 +62,10 @@ function AdminPage() {
 }
 
 function AdminWorkspace() {
-	const members = useResource<Member[]>("/api/admin/users");
-	const links = useResource<TelegramLink[]>("/api/admin/telegram-links");
-	const waitlist = useResource<WaitlistEntry[]>("/api/admin/waitlist");
-	const action = useAction();
+	const members = useQuery(membersQueryOptions);
+	const links = useQuery(telegramLinksQueryOptions);
+	const waitlist = useQuery(waitlistQueryOptions);
+	const notice = useStatusNotice();
 	const [inviteEmail, setInviteEmail] = useState("");
 	const inviteEmailInputRef = useRef<HTMLInputElement>(null);
 
@@ -105,12 +106,8 @@ function AdminWorkspace() {
 				)}
 			</header>
 
-			<MemberRequests
-				members={members}
-				action={action}
-				onAccessRevoked={() => void links.reload()}
-			/>
-			<TelegramLinkRequests links={links} action={action} />
+			<MemberRequests members={members} notice={notice} />
+			<TelegramLinkRequests links={links} notice={notice} />
 			<AdminSection
 				id="admin-invites"
 				title="Convites"
@@ -120,7 +117,7 @@ function AdminWorkspace() {
 					email={inviteEmail}
 					onEmailChange={setInviteEmail}
 					emailInputRef={inviteEmailInputRef}
-					action={action}
+					notice={notice}
 				/>
 			</AdminSection>
 			<AdminSection

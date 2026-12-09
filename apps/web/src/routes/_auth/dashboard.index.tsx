@@ -5,14 +5,14 @@ import {
 	EmptyTitle,
 } from "@fiscal-de-bolso/ui/components/empty";
 import { RiTelegram2Line } from "@remixicon/react";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { LoadState } from "@/components/load-state";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { api, useResource } from "@/lib/api";
+import { useAccountQuery } from "@/lib/account-query";
 import { cn } from "@/lib/utils";
-import { useAccount } from "./-dashboard/account-context";
 import { CategoryBreakdown } from "./-dashboard/category-breakdown";
 import { useDeferredDelete } from "./-dashboard/deferred-delete";
 import {
@@ -24,6 +24,10 @@ import {
 	suggestCategoriesFor,
 } from "./-dashboard/expense";
 import { ExpenseLedger } from "./-dashboard/expense-ledger";
+import {
+	expensesQueryOptions,
+	useUpdateExpense,
+} from "./-dashboard/expense-queries";
 import { ExpenseSheet } from "./-dashboard/expense-sheet";
 import { LedgerFooter } from "./-dashboard/ledger-footer";
 import { LedgerSkeleton } from "./-dashboard/ledger-skeleton";
@@ -88,8 +92,9 @@ type SheetState = {
 };
 
 function LedgerPage() {
-	const account = useAccount();
-	const expenses = useResource<Expense[]>("/api/expenses");
+	const account = useAccountQuery();
+	const expenses = useQuery(expensesQueryOptions);
+	const updateExpense = useUpdateExpense();
 	const search = Route.useSearch();
 	const navigate = useNavigate({ from: Route.fullPath });
 	// The field keeps its own state while typing; the URL mirrors it.
@@ -206,21 +211,8 @@ function LedgerPage() {
 		setSheet((current) => ({ ...current, isOpen: false }));
 	}
 
-	function replaceExpense(updatedExpense: Expense) {
-		expenses.setData((items) =>
-			items?.map((item) =>
-				item.id === updatedExpense.id ? updatedExpense : item,
-			),
-		);
-	}
-
+	// The sheet's mutations already put the saved expense in the cache.
 	function handleExpenseSaved(savedExpense: Expense, wasNew: boolean) {
-		if (wasNew)
-			expenses.setData((items) => [
-				savedExpense,
-				...(items ?? []).filter(({ id }) => id !== savedExpense.id),
-			]);
-		else replaceExpense(savedExpense);
 		if (wasNew) setSearchText("");
 		const expenseBeforeEdit = sheet.expense;
 		if (wasNew || !expenseBeforeEdit) toast.success("Despesa adicionada.");
@@ -241,23 +233,17 @@ function LedgerPage() {
 		savedExpense: Expense,
 	) {
 		try {
-			const restoredExpense = await api<Expense>(
-				`/api/expenses/${encodeURIComponent(expenseBeforeEdit.id)}`,
-				{
-					method: "PATCH",
-					body: JSON.stringify({
-						description: expenseBeforeEdit.description,
-						category: expenseBeforeEdit.category ?? "",
-						amountCents: expenseBeforeEdit.amountCents,
-						// Sent only when the edit moved it, so an untouched date
-						// never meets the server's date checks.
-						...(savedExpense.recordedAt !== expenseBeforeEdit.recordedAt
-							? { recordedAt: expenseBeforeEdit.recordedAt }
-							: {}),
-					}),
-				},
-			);
-			replaceExpense(restoredExpense);
+			const restoredExpense = await updateExpense.mutateAsync({
+				id: expenseBeforeEdit.id,
+				description: expenseBeforeEdit.description,
+				category: expenseBeforeEdit.category ?? "",
+				amountCents: expenseBeforeEdit.amountCents,
+				// Sent only when the edit moved it, so an untouched date never
+				// meets the server's date checks.
+				...(savedExpense.recordedAt !== expenseBeforeEdit.recordedAt
+					? { recordedAt: expenseBeforeEdit.recordedAt }
+					: {}),
+			});
 			toast(`“${restoredExpense.description}” voltou ao que era.`);
 		} catch (error) {
 			toast.error(
@@ -271,7 +257,6 @@ function LedgerPage() {
 		updatedExpense: Expense,
 		previousCategory: string | null,
 	) {
-		replaceExpense(updatedExpense);
 		toast.success(
 			`“${updatedExpense.description}” agora está em ${updatedExpense.category}.`,
 			{
@@ -290,18 +275,12 @@ function LedgerPage() {
 		previousCategory: string | null,
 	) {
 		try {
-			const restoredExpense = await api<Expense>(
-				`/api/expenses/${encodeURIComponent(categorizedExpense.id)}`,
-				{
-					method: "PATCH",
-					// An empty category is saved as "Sem categoria".
-					body: JSON.stringify({
-						description: categorizedExpense.description,
-						category: previousCategory ?? "",
-					}),
-				},
-			);
-			replaceExpense(restoredExpense);
+			await updateExpense.mutateAsync({
+				id: categorizedExpense.id,
+				description: categorizedExpense.description,
+				// An empty category is saved as "Sem categoria".
+				category: previousCategory ?? "",
+			});
 			toast(
 				`“${categorizedExpense.description}” voltou para ${previousCategory ?? uncategorizedLabel}.`,
 			);
@@ -366,7 +345,7 @@ function LedgerPage() {
 							Despesas
 						</h1>
 						<LoadState
-							resource={expenses}
+							query={expenses}
 							errorTitle="Não foi possível carregar suas despesas. Elas continuam guardadas."
 						/>
 					</section>

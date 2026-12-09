@@ -1,22 +1,27 @@
 import { Skeleton } from "@fiscal-de-bolso/ui/components/skeleton";
 import { RiErrorWarningLine } from "@remixicon/react";
 import { Button } from "@/components/ui/button";
-import type { Resource } from "@/lib/api";
 
 type LoadStateProps = {
-	resource: Pick<Resource<unknown>, "data" | "error" | "loading" | "reload">;
+	/** A TanStack Query result, or anything shaped like one. */
+	query: {
+		data: unknown;
+		error: Error | null;
+		isFetching: boolean;
+		refetch: () => unknown;
+	};
 	skeletonRows?: number;
 	/** What failed to load, as a sentence: "Não foi possível carregar suas despesas." */
 	errorTitle?: string;
 };
 
 export function LoadState({
-	resource,
+	query,
 	skeletonRows = 1,
 	errorTitle,
 }: LoadStateProps) {
-	if (resource.error) {
-		const hasStaleData = resource.data !== undefined;
+	if (query.error) {
+		const hasStaleData = query.data !== undefined;
 		return (
 			<div
 				role="alert"
@@ -30,7 +35,7 @@ export function LoadState({
 					<p className="flex flex-col gap-0.5">
 						{errorTitle && <span className="font-semibold">{errorTitle}</span>}
 						<span className={errorTitle ? "text-muted-foreground" : undefined}>
-							{resource.error}
+							{query.error.message}
 							{hasStaleData && " Os dados exibidos podem estar desatualizados."}
 						</span>
 					</p>
@@ -39,15 +44,15 @@ export function LoadState({
 					size="lg"
 					// With nothing on screen, retrying is the only thing to do.
 					variant={hasStaleData ? "outline" : "default"}
-					disabled={resource.loading}
-					onClick={() => void resource.reload()}
+					disabled={query.isFetching}
+					onClick={() => void query.refetch()}
 				>
-					{resource.loading ? "Tentando…" : "Tentar novamente"}
+					{query.isFetching ? "Tentando…" : "Tentar novamente"}
 				</Button>
 			</div>
 		);
 	}
-	if (resource.loading && resource.data === undefined)
+	if (query.isFetching && query.data === undefined)
 		return (
 			<div role="status" className="flex flex-col gap-2">
 				<span className="sr-only">Carregando</span>

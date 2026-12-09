@@ -1,10 +1,10 @@
+import type { UseQueryResult } from "@tanstack/react-query";
 import { LoadState } from "@/components/load-state";
 import { Button } from "@/components/ui/button";
-import type { Resource } from "@/lib/api";
 import { shortDate, type WaitlistEntry } from "./admin-types";
 
 type WaitlistEntriesProps = {
-	waitlist: Resource<WaitlistEntry[]>;
+	waitlist: UseQueryResult<WaitlistEntry[]>;
 	onPrepareInvite: (email: string) => void;
 };
 
@@ -14,7 +14,7 @@ export function WaitlistEntries({
 }: WaitlistEntriesProps) {
 	return (
 		<>
-			<LoadState resource={waitlist} skeletonRows={2} />
+			<LoadState query={waitlist} skeletonRows={2} />
 			{waitlist.data?.length === 0 && (
 				<p className="text-muted-foreground text-sm">
 					Nenhuma inscrição na lista de espera.

@@ -2,11 +2,15 @@ import { useEffect, useState } from "react";
 import { InlineConfirm } from "@/components/inline-confirm";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { telegramIdentity, telegramStatusLabel } from "@/lib/account";
-import { api } from "@/lib/api";
-import { useAction } from "@/lib/use-action";
+import { useAccountQuery } from "@/lib/account-query";
+import { useStatusNotice } from "@/lib/status-notice";
 import { cn } from "@/lib/utils";
-import { useAccount } from "./account-context";
 import { BotMessageGuide } from "./bot-message-guide";
+import {
+	useConfirmTelegramLink,
+	useCreateTelegramLink,
+	useUnlinkTelegram,
+} from "./telegram-queries";
 import { useTelegramStartLink } from "./use-telegram-start-link";
 
 const expiryTimeFormat = new Intl.DateTimeFormat("pt-BR", {
@@ -22,8 +26,11 @@ type PendingConfirmation = "regenerate" | "unlink" | null;
 // The connection is a handshake: create a link, open it in Telegram, confirm
 // the account shown here, then wait for an admin to approve it.
 export function TelegramConnection() {
-	const account = useAccount();
-	const action = useAction();
+	const account = useAccountQuery();
+	const notice = useStatusNotice();
+	const createLink = useCreateTelegramLink();
+	const confirmLink = useConfirmTelegramLink();
+	const unlinkTelegram = useUnlinkTelegram();
 	const { startLink, saveStartLink, clearStartLink } = useTelegramStartLink();
 	const [pendingConfirmation, setPendingConfirmation] =
 		useState<PendingConfirmation>(null);
@@ -67,19 +74,26 @@ export function TelegramConnection() {
 	const canGenerate =
 		!link || isExpired || status === "pending" || status === "rejected";
 	const canConfirm = !isExpired && status === "awaiting_confirmation";
-	const isBusy = Boolean(action.busy);
+	const isBusy =
+		createLink.isPending || confirmLink.isPending || unlinkTelegram.isPending;
+
+	function showError(error: Error) {
+		notice.show("telegram", error.message);
+	}
 
 	function generateLink() {
 		setPendingConfirmation(null);
-		void action.run(
-			"telegram",
-			() => api<{ url: string }>("/api/telegram/link", { method: "POST" }),
-			"Link criado. Abra o Telegram para iniciar a conexão.",
-			({ url }) => {
+		notice.clear();
+		createLink.mutate(undefined, {
+			onSuccess: ({ url }) => {
 				saveStartLink(url);
-				void account.reload();
+				notice.show(
+					"telegram",
+					"Link criado. Abra o Telegram para iniciar a conexão.",
+				);
 			},
-		);
+			onError: showError,
+		});
 	}
 
 	function handleGenerateClick() {
@@ -91,37 +105,24 @@ export function TelegramConnection() {
 
 	function confirmAccount() {
 		if (!link) return;
-		void action.run(
-			"telegram",
-			() =>
-				api(`/api/telegram/link/${link.id}/confirm`, { method: "POST" }).catch(
-					(error) => {
-						void account.reload();
-						throw error;
-					},
-				),
-			"Conta confirmada. Aguarde a aprovação.",
-			() => {
-				account.setData((data) =>
-					data ? { ...data, telegram: { ...link, status: "confirmed" } } : data,
-				);
-				void account.reload();
-			},
-		);
+		notice.clear();
+		confirmLink.mutate(link, {
+			onSuccess: () =>
+				notice.show("telegram", "Conta confirmada. Aguarde a aprovação."),
+			onError: showError,
+		});
 	}
 
 	function unlink() {
 		setPendingConfirmation(null);
-		void action.run(
-			"telegram",
-			() => api("/api/telegram/link", { method: "DELETE" }),
-			"Telegram desvinculado.",
-			() => {
+		notice.clear();
+		unlinkTelegram.mutate(undefined, {
+			onSuccess: () => {
 				clearStartLink();
-				account.setData((data) => (data ? { ...data, telegram: null } : data));
-				void account.reload();
+				notice.show("telegram", "Telegram desvinculado.");
 			},
-		);
+			onError: showError,
+		});
 	}
 
 	return (
@@ -251,16 +252,16 @@ export function TelegramConnection() {
 						<Button
 							size="lg"
 							variant="outline"
-							disabled={account.loading || isBusy}
+							disabled={account.isFetching || isBusy}
 							className={actionClassName}
-							onClick={() => void account.reload()}
+							onClick={() => void account.refetch()}
 						>
-							{account.loading ? "Atualizando…" : "Atualizar conexão"}
+							{account.isFetching ? "Atualizando…" : "Atualizar conexão"}
 						</Button>
 					)}
 				</div>
 			)}
-			{action.feedback("telegram")}
+			{notice.feedback("telegram", isBusy)}
 			{account.error && (
 				<p className="text-muted-foreground text-sm" role="status">
 					A conexão não foi atualizada. Tente atualizar novamente.

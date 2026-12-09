@@ -1,3 +1,4 @@
+import { type UseQueryResult, useIsMutating } from "@tanstack/react-query";
 import { LoadState } from "@/components/load-state";
 import { Button } from "@/components/ui/button";
 import {
@@ -5,19 +6,21 @@ import {
 	telegramIdentity,
 	telegramStatusLabel,
 } from "@/lib/account";
-import { api, type Resource } from "@/lib/api";
-import type { useAction } from "@/lib/use-action";
+import type { StatusNotice } from "@/lib/status-notice";
+import { type Decision, useDecideTelegramLink } from "./admin-queries";
 import { AdminSection } from "./admin-section";
 
 type TelegramLinkRequestsProps = {
-	links: Resource<TelegramLink[]>;
-	action: ReturnType<typeof useAction>;
+	links: UseQueryResult<TelegramLink[]>;
+	notice: StatusNotice;
 };
 
 export function TelegramLinkRequests({
 	links,
-	action,
+	notice,
 }: TelegramLinkRequestsProps) {
+	const decideLink = useDecideTelegramLink();
+	const isAnyActionRunning = useIsMutating() > 0;
 	const pendingCount =
 		links.data?.filter(({ status }) => status === "confirmed").length ?? 0;
 	const sortedLinks = links.data
@@ -29,7 +32,7 @@ export function TelegramLinkRequests({
 				first.email.localeCompare(second.email, "pt-BR"),
 		);
 
-	function decide(link: TelegramLink, status: "approved" | "rejected") {
+	function decide(link: TelegramLink, status: Decision) {
 		const identity = telegramIdentity(link) ?? link.email;
 		if (
 			status === "rejected" &&
@@ -38,20 +41,17 @@ export function TelegramLinkRequests({
 			)
 		)
 			return;
-		void action.run(
-			`link-${link.id}`,
-			() =>
-				api(`/api/admin/telegram-links/${link.id}/status`, {
-					method: "POST",
-					body: JSON.stringify({ status }),
-				}),
-			status === "approved" ? "Vínculo aprovado." : "Vínculo recusado.",
-			() => {
-				links.setData((items) =>
-					items?.map((item) =>
-						item.id === link.id ? { ...item, status } : item,
+		const noticeKey = `link-${link.id}`;
+		notice.clear();
+		decideLink.mutate(
+			{ link, status },
+			{
+				onSuccess: () =>
+					notice.show(
+						noticeKey,
+						status === "approved" ? "Vínculo aprovado." : "Vínculo recusado.",
 					),
-				);
+				onError: (error) => notice.show(noticeKey, error.message),
 			},
 		);
 	}
@@ -67,7 +67,7 @@ export function TelegramLinkRequests({
 					: "Nenhum vínculo pendente.")
 			}
 		>
-			<LoadState resource={links} skeletonRows={2} />
+			<LoadState query={links} skeletonRows={2} />
 			{sortedLinks?.length === 0 && (
 				<p className="text-muted-foreground text-sm">
 					Ninguém conectou o Telegram ainda.
@@ -99,7 +99,7 @@ export function TelegramLinkRequests({
 										<div className="flex flex-wrap gap-2">
 											<Button
 												size="lg"
-												disabled={!!action.busy}
+												disabled={isAnyActionRunning}
 												aria-label={`Aprovar vínculo de ${identity ?? link.email}`}
 												onClick={() => decide(link, "approved")}
 											>
@@ -108,7 +108,7 @@ export function TelegramLinkRequests({
 											<Button
 												size="lg"
 												variant="outline"
-												disabled={!!action.busy}
+												disabled={isAnyActionRunning}
 												aria-label={`Recusar vínculo de ${identity ?? link.email}`}
 												onClick={() => decide(link, "rejected")}
 											>
@@ -117,7 +117,11 @@ export function TelegramLinkRequests({
 										</div>
 									)}
 								</div>
-								{action.feedback(`link-${link.id}`)}
+								{notice.feedback(
+									`link-${link.id}`,
+									decideLink.isPending &&
+										decideLink.variables?.link.id === link.id,
+								)}
 							</li>
 						);
 					})}

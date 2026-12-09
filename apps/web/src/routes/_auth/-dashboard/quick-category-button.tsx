@@ -7,9 +7,9 @@ import {
 	PopoverTitle,
 	PopoverTrigger,
 } from "@/components/ui/popover";
-import { api } from "@/lib/api";
 import { type CategoryOrigin, CategorySelect } from "./category-select";
 import type { Expense } from "./expense";
+import { useUpdateExpense } from "./expense-queries";
 import { uncategorizedLabel } from "./month";
 
 type QuickCategoryButtonProps = {
@@ -41,7 +41,8 @@ export function QuickCategoryButton({
 	const [isOpen, setIsOpen] = useState(false);
 	const [customCategory, setCustomCategory] = useState("");
 	const [isTypingCustom, setIsTypingCustom] = useState(false);
-	const [isSaving, setIsSaving] = useState(false);
+	const updateExpense = useUpdateExpense();
+	const isSaving = updateExpense.isPending;
 	const [errorMessage, setErrorMessage] = useState("");
 	const triggerRef = useRef<HTMLButtonElement>(null);
 	const hasJustSaved = useRef(false);
@@ -86,27 +87,22 @@ export function QuickCategoryButton({
 			setIsOpen(false);
 			return;
 		}
-		setIsSaving(true);
 		setErrorMessage("");
 		const triggerIndexBefore = [
 			...document.querySelectorAll(triggerSelector),
 		].indexOf(triggerRef.current as Element);
 		try {
-			const updatedExpense = await api<Expense>(
-				`/api/expenses/${encodeURIComponent(expense.id)}`,
-				{
-					method: "PATCH",
-					body: JSON.stringify({ description: expense.description, category }),
-				},
-			);
+			const updatedExpense = await updateExpense.mutateAsync({
+				id: expense.id,
+				description: expense.description,
+				category,
+			});
 			hasJustSaved.current = true;
 			setIsOpen(false);
 			onCategorized(updatedExpense, currentCategory);
 			restoreFocusAfterSave(triggerIndexBefore);
 		} catch (error) {
 			setErrorMessage((error as Error).message);
-		} finally {
-			setIsSaving(false);
 		}
 	}
 

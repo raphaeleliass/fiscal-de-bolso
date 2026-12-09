@@ -18,7 +18,6 @@ import {
 	SheetHeader,
 	SheetTitle,
 } from "@/components/ui/sheet";
-import { api } from "@/lib/api";
 import { setBottomEdgeCovered } from "@/lib/toast-placement";
 import { CategorySelect } from "./category-select";
 import {
@@ -31,6 +30,7 @@ import {
 	localTimeKey,
 	parseAmountToCents,
 } from "./expense";
+import { useCreateExpense, useUpdateExpense } from "./expense-queries";
 import { RecordedAtField, type RecordedAtValue } from "./recorded-at-field";
 import { useMediaQuery } from "./use-media-query";
 
@@ -128,6 +128,8 @@ export function ExpenseSheet({
 		return () => setBottomEdgeCovered(false);
 	}, [isBottomSheetOpen]);
 	const [newExpenseId] = useState(createExpenseId);
+	const createExpense = useCreateExpense();
+	const updateExpense = useUpdateExpense();
 	const [startingValues] = useState(() => initialValues(expense));
 	const [values, setValues] = useState(startingValues);
 	const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -185,25 +187,19 @@ export function ExpenseSheet({
 		setStatus("saving");
 		setServerError("");
 		try {
-			const savedExpense = await api<Expense>(
-				isNew
-					? "/api/expenses"
-					: `/api/expenses/${encodeURIComponent(expense.id)}`,
-				{
-					method: isNew ? "POST" : "PATCH",
-					body: JSON.stringify({
-						...(isNew ? { id: newExpenseId } : {}),
-						description: values.description,
-						category: values.category,
-						amountCents,
-						// Untouched, a new expense takes the server's "now" and an
-						// edited one keeps its exact original time.
-						...(hasRecordedAtChanged && recordedAt
-							? { recordedAt: recordedAt.toISOString() }
-							: {}),
-					}),
-				},
-			);
+			const input = {
+				description: values.description,
+				category: values.category,
+				amountCents: amountCents as number,
+				// Untouched, a new expense takes the server's "now" and an edited
+				// one keeps its exact original time.
+				...(hasRecordedAtChanged && recordedAt
+					? { recordedAt: recordedAt.toISOString() }
+					: {}),
+			};
+			const savedExpense = isNew
+				? await createExpense.mutateAsync({ id: newExpenseId, ...input })
+				: await updateExpense.mutateAsync({ id: expense.id, ...input });
 			onSaved(savedExpense, isNew);
 		} catch (error) {
 			setServerError((error as Error).message);

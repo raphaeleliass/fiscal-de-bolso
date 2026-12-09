@@ -1,10 +1,8 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
-import { useEffect } from "react";
 import { LoadState } from "@/components/load-state";
 import { Button } from "@/components/ui/button";
-import { type CurrentAccount, isApprovedAdmin } from "@/lib/account";
-import { useResource } from "@/lib/api";
-import { AccountProvider } from "./-dashboard/account-context";
+import { isApprovedAdmin } from "@/lib/account";
+import { useAccountQuery } from "@/lib/account-query";
 import { DeferredDeleteProvider } from "./-dashboard/deferred-delete";
 import { AreaNav } from "./-shared/area-nav";
 
@@ -18,30 +16,11 @@ export const Route = createFileRoute("/_auth/dashboard")({
 });
 
 function DashboardLayout() {
-	const account = useResource<CurrentAccount>("/api/access/me");
+	// Refetched when the person returns to the tab while an approval is
+	// pending; see accountQueryOptions.
+	const account = useAccountQuery();
 	const currentAccount = account.data;
 	const telegramStatus = currentAccount?.telegram?.status;
-	const isWaitingOnSomeone =
-		currentAccount?.access.status === "pending" ||
-		telegramStatus === "pending" ||
-		telegramStatus === "awaiting_confirmation" ||
-		telegramStatus === "confirmed";
-	const reloadAccount = account.reload;
-
-	// Approvals and the Telegram handshake happen elsewhere; refresh when the
-	// person comes back to this tab instead of polling.
-	useEffect(() => {
-		if (!isWaitingOnSomeone) return;
-		const handleReturn = () => {
-			if (document.visibilityState === "visible") void reloadAccount();
-		};
-		document.addEventListener("visibilitychange", handleReturn);
-		window.addEventListener("focus", handleReturn);
-		return () => {
-			document.removeEventListener("visibilitychange", handleReturn);
-			window.removeEventListener("focus", handleReturn);
-		};
-	}, [isWaitingOnSomeone, reloadAccount]);
 
 	return (
 		<main
@@ -49,15 +28,13 @@ function DashboardLayout() {
 			className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-5 py-5 sm:gap-8 sm:px-8 sm:py-8"
 		>
 			{currentAccount?.access.status === "approved" ? (
-				<AccountProvider value={account}>
-					<DeferredDeleteProvider>
-						<AreaNav
-							isAdmin={isApprovedAdmin(currentAccount)}
-							isTelegramConnected={telegramStatus === "approved"}
-						/>
-						<Outlet />
-					</DeferredDeleteProvider>
-				</AccountProvider>
+				<DeferredDeleteProvider>
+					<AreaNav
+						isAdmin={isApprovedAdmin(currentAccount)}
+						isTelegramConnected={telegramStatus === "approved"}
+					/>
+					<Outlet />
+				</DeferredDeleteProvider>
 			) : (
 				<AccountGate account={account} />
 			)}
@@ -68,7 +45,7 @@ function DashboardLayout() {
 function AccountGate({
 	account,
 }: {
-	account: ReturnType<typeof useResource<CurrentAccount>>;
+	account: ReturnType<typeof useAccountQuery>;
 }) {
 	const accessStatus = account.data?.access.status;
 	return (
@@ -82,7 +59,7 @@ function AccountGate({
 			>
 				{accessStatus === "rejected" ? "Acesso recusado" : "Sua conta"}
 			</h1>
-			<LoadState resource={account} skeletonRows={3} />
+			<LoadState query={account} skeletonRows={3} />
 			{accessStatus === "pending" && (
 				<div className="flex max-w-prose flex-col items-start gap-4">
 					<p>
@@ -93,10 +70,10 @@ function AccountGate({
 					<Button
 						size="lg"
 						variant="outline"
-						disabled={account.loading}
-						onClick={() => void account.reload()}
+						disabled={account.isFetching}
+						onClick={() => void account.refetch()}
 					>
-						{account.loading ? "Verificando…" : "Verificar aprovação"}
+						{account.isFetching ? "Verificando…" : "Verificar aprovação"}
 					</Button>
 				</div>
 			)}

@@ -1,34 +1,34 @@
 import { Input } from "@fiscal-de-bolso/ui/components/input";
 import type { FormEvent, RefObject } from "react";
 import { Button } from "@/components/ui/button";
-import { api } from "@/lib/api";
-import type { useAction } from "@/lib/use-action";
+import type { StatusNotice } from "@/lib/status-notice";
+import { useSendInvite } from "./admin-queries";
 
 type InviteFormProps = {
 	email: string;
 	onEmailChange: (email: string) => void;
 	emailInputRef: RefObject<HTMLInputElement | null>;
-	action: ReturnType<typeof useAction>;
+	notice: StatusNotice;
 };
 
 export function InviteForm({
 	email,
 	onEmailChange,
 	emailInputRef,
-	action,
+	notice,
 }: InviteFormProps) {
+	const sendInvite = useSendInvite();
+
 	function handleSubmit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
-		void action.run(
-			"invite",
-			() =>
-				api("/api/admin/invitations", {
-					method: "POST",
-					body: JSON.stringify({ email }),
-				}),
-			`Convite enviado para ${email}.`,
-			() => onEmailChange(""),
-		);
+		notice.clear();
+		sendInvite.mutate(email, {
+			onSuccess: () => {
+				notice.show("invite", `Convite enviado para ${email}.`);
+				onEmailChange("");
+			},
+			onError: (error) => notice.show("invite", error.message),
+		});
 	}
 
 	return (
@@ -42,7 +42,7 @@ export function InviteForm({
 					<Input
 						ref={emailInputRef}
 						id="invite-email"
-						readOnly={action.busy === "invite"}
+						readOnly={sendInvite.isPending}
 						type="email"
 						variant="comfortable"
 						required
@@ -51,11 +51,11 @@ export function InviteForm({
 						onChange={(event) => onEmailChange(event.target.value)}
 					/>
 				</label>
-				<Button size="lg" type="submit" disabled={!!action.busy}>
+				<Button size="lg" type="submit" disabled={sendInvite.isPending}>
 					Enviar convite
 				</Button>
 			</form>
-			{action.feedback("invite")}
+			{notice.feedback("invite", sendInvite.isPending)}
 		</>
 	);
 }

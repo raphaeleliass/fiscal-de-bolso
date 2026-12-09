@@ -1,21 +1,20 @@
+import { type UseQueryResult, useIsMutating } from "@tanstack/react-query";
 import { LoadState } from "@/components/load-state";
 import { Button } from "@/components/ui/button";
-import { api, type Resource } from "@/lib/api";
-import type { useAction } from "@/lib/use-action";
+import type { StatusNotice } from "@/lib/status-notice";
+import { type Decision, useDecideMember } from "./admin-queries";
 import { AdminSection } from "./admin-section";
 import { accessStatusLabel, type Member } from "./admin-types";
 
 type MemberRequestsProps = {
-	members: Resource<Member[]>;
-	action: ReturnType<typeof useAction>;
-	onAccessRevoked: () => void;
+	members: UseQueryResult<Member[]>;
+	notice: StatusNotice;
 };
 
-export function MemberRequests({
-	members,
-	action,
-	onAccessRevoked,
-}: MemberRequestsProps) {
+export function MemberRequests({ members, notice }: MemberRequestsProps) {
+	const decideMember = useDecideMember();
+	// One decision at a time across the admin area, as before.
+	const isAnyActionRunning = useIsMutating() > 0;
 	const pendingCount =
 		members.data?.filter(({ status }) => status === "pending").length ?? 0;
 	const sortedMembers = members.data
@@ -27,7 +26,7 @@ export function MemberRequests({
 				first.name.localeCompare(second.name, "pt-BR"),
 		);
 
-	function decide(member: Member, status: "approved" | "rejected") {
+	function decide(member: Member, status: Decision) {
 		if (status === "rejected") {
 			const question =
 				member.status === "approved"
@@ -35,28 +34,21 @@ export function MemberRequests({
 					: `Recusar a solicitação de acesso de ${member.name}?`;
 			if (!window.confirm(question)) return;
 		}
-		void action.run(
-			`member-${member.id}`,
-			() =>
-				api(`/api/admin/users/${member.id}/status`, {
-					method: "POST",
-					body: JSON.stringify({ status, expectedStatus: member.status }),
-				}).catch((error) => {
-					void members.reload();
-					throw error;
-				}),
-			status === "approved"
-				? "Acesso aprovado."
-				: member.status === "approved"
-					? "Acesso revogado."
-					: "Solicitação recusada.",
-			() => {
-				members.setData((items) =>
-					items?.map((item) =>
-						item.id === member.id ? { ...item, status } : item,
+		const noticeKey = `member-${member.id}`;
+		notice.clear();
+		decideMember.mutate(
+			{ member, status },
+			{
+				onSuccess: () =>
+					notice.show(
+						noticeKey,
+						status === "approved"
+							? "Acesso aprovado."
+							: member.status === "approved"
+								? "Acesso revogado."
+								: "Solicitação recusada.",
 					),
-				);
-				if (status === "rejected") onAccessRevoked();
+				onError: (error) => notice.show(noticeKey, error.message),
 			},
 		);
 	}
@@ -72,7 +64,7 @@ export function MemberRequests({
 					: "Nenhuma solicitação pendente.")
 			}
 		>
-			<LoadState resource={members} skeletonRows={2} />
+			<LoadState query={members} skeletonRows={2} />
 			{sortedMembers && sortedMembers.length > 0 && (
 				<ul className="border-border divide-border divide-y border-y">
 					{sortedMembers.map((member) => (
@@ -104,7 +96,7 @@ export function MemberRequests({
 												variant={
 													member.status === "pending" ? "default" : "outline"
 												}
-												disabled={!!action.busy}
+												disabled={isAnyActionRunning}
 												aria-label={`Aprovar acesso de ${member.name}`}
 												onClick={() => decide(member, "approved")}
 											>
@@ -117,7 +109,7 @@ export function MemberRequests({
 												variant={
 													member.status === "pending" ? "outline" : "ghost"
 												}
-												disabled={!!action.busy}
+												disabled={isAnyActionRunning}
 												aria-label={`${member.status === "approved" ? "Revogar" : "Recusar"} acesso de ${member.name}`}
 												onClick={() => decide(member, "rejected")}
 											>
@@ -127,7 +119,11 @@ export function MemberRequests({
 									</div>
 								)}
 							</div>
-							{action.feedback(`member-${member.id}`)}
+							{notice.feedback(
+								`member-${member.id}`,
+								decideMember.isPending &&
+									decideMember.variables?.member.id === member.id,
+							)}
 						</li>
 					))}
 				</ul>

@@ -9,14 +9,11 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { ENV } from "@/env.public";
-import { api } from "@/lib/api";
 import type { Expense } from "./expense";
+import { expensePath, useDeleteExpense } from "./expense-queries";
 
 /** How long "Desfazer" stays possible before the deletion reaches the server. */
 export const undoWindowMs = 8000;
-
-const deletePath = (expenseId: string) =>
-	`/api/expenses/${encodeURIComponent(expenseId)}`;
 
 type PendingDeletion = {
 	expense: Expense;
@@ -43,6 +40,8 @@ const DeferredDeleteContext = createContext<DeferredDelete | null>(null);
  */
 export function DeferredDeleteProvider({ children }: { children: ReactNode }) {
 	const pendingDeletions = useRef(new Map<string, PendingDeletion>());
+	// mutateAsync keeps its identity across renders, so commit stays stable.
+	const { mutateAsync: deleteExpense } = useDeleteExpense();
 	const [hiddenExpenseIds, setHiddenExpenseIds] = useState<ReadonlySet<string>>(
 		() => new Set(),
 	);
@@ -64,7 +63,7 @@ export function DeferredDeleteProvider({ children }: { children: ReactNode }) {
 			pendingDeletions.current.delete(expenseId);
 			toast.dismiss(pending.toastId);
 			try {
-				await api(deletePath(expenseId), { method: "DELETE" });
+				await deleteExpense(expenseId);
 			} catch (error) {
 				showExpense(expenseId);
 				toast.error(
@@ -73,7 +72,7 @@ export function DeferredDeleteProvider({ children }: { children: ReactNode }) {
 				);
 			}
 		},
-		[showExpense],
+		[showExpense, deleteExpense],
 	);
 
 	const undo = useCallback(
@@ -115,7 +114,7 @@ export function DeferredDeleteProvider({ children }: { children: ReactNode }) {
 				window.clearTimeout(deletion.timer);
 				// The page may come back from the back-forward cache: no stale undo.
 				toast.dismiss(deletion.toastId);
-				void fetch(`${ENV.VITE_SERVER_URL}${deletePath(expenseId)}`, {
+				void fetch(`${ENV.VITE_SERVER_URL}${expensePath(expenseId)}`, {
 					method: "DELETE",
 					credentials: "include",
 					keepalive: true,
