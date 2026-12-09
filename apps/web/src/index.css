@@ -43,126 +43,413 @@
 	translate: none;
 }
 
-/* Hero: the promise on the left, the ledger proving it on the right. */
+/* Entrances come from the sides; they must never scroll the page sideways. */
+[data-landing] {
+	overflow-x: clip;
+}
+
+/* Hero: the voice note across the top, the bot's answer under it on the
+   left, the promise and the working form on the right. */
 .landing {
 	@apply mx-auto w-full min-h-0 min-w-0 max-w-6xl px-5 sm:px-8;
 }
+/* Rhythm for the whole page: 8–16px inside a group, 32–64px between groups,
+   80–128px between sections.
+   Phones and tablets: the promise, then the proof (voice, bot reply), then
+   the form; the lead comes last because the demo already says it. */
 .landing-hero {
-	@apply grid grid-cols-1 items-center gap-12 py-10 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:gap-16;
+	@apply isolate grid grid-cols-1 gap-x-16 gap-y-8 pt-6 pb-16 sm:gap-y-10 sm:pt-10 sm:pb-24;
+	grid-template-areas: "title" "voice" "draft" "form" "lead";
 }
-.landing-intro {
-	@apply flex min-w-0 flex-col items-start gap-6 text-left;
+@media (width >= 64rem) {
+	.landing-hero {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 28rem);
+		grid-template-rows: auto auto auto 1fr;
+		grid-template-areas:
+			"voice voice"
+			"draft title"
+			"draft lead"
+			"draft form";
+		@apply gap-y-0 pt-10 pb-28;
+	}
+	/* Row gaps differ by relationship, so they live on the items: the voice
+	   band stands apart, the title and lead read as one block, the form is
+	   its own step. */
+	.voice-note {
+		@apply mb-10;
+	}
+	.landing-lead {
+		@apply mt-6;
+	}
+	.landing-hero-form {
+		@apply mt-10;
+	}
 }
-.landing h1 {
-	text-wrap: balance;
+.landing-hero-title {
+	@apply flex flex-col gap-4;
+	grid-area: title;
 }
-.landing-headline-accent {
+.landing .landing-hero-title h1 {
+	@apply lg:text-[2.625rem] lg:leading-[1.15];
+	letter-spacing: -0.03em;
+}
+/* The setup is muted; the promise carries the h1's full contrast. */
+.landing-headline-setup {
 	@apply block text-muted-foreground;
 }
 .landing-lead {
-	@apply max-w-xl text-base leading-relaxed text-pretty sm:text-lg;
+	@apply max-w-xl text-pretty;
+	grid-area: lead;
 }
-.landing-actions {
-	@apply mt-2 flex flex-wrap items-center gap-x-6 gap-y-3;
-}
-.landing-action-label {
-	@apply pointer-events-none inline-flex items-center gap-2;
-}
-
-/* Ledger: flat Mist panels, square edges, values aligned on the decimal column. */
-.ledger {
-	@apply border-border bg-card flex min-w-0 flex-col border;
-}
-.ledger-region {
-	@apply flex flex-col gap-4 p-5 sm:p-6;
-}
-.landing .ledger-region-label {
-	@apply font-heading text-foreground text-xs leading-normal font-medium tracking-widest uppercase;
-}
-.ledger-chat {
-	@apply flex flex-col items-end gap-2;
-}
-.ledger-message {
-	@apply bg-primary text-primary-foreground flex items-baseline gap-4 px-3 py-2 text-sm tabular-nums;
-}
-.ledger-bot-reply {
-	@apply border-border bg-card text-foreground flex items-center gap-2 self-start border px-3 py-2 text-sm tabular-nums;
-}
-.ledger-message-meta {
-	@apply inline-flex items-center gap-1 text-xs opacity-70;
-}
-.ledger-handoff {
-	@apply border-border text-muted-foreground flex items-center gap-2 border-y border-dashed px-5 py-2 text-xs sm:px-6;
-}
-.ledger-table {
-	@apply w-full border-collapse text-sm tabular-nums;
-}
-.ledger-table th {
-	@apply text-muted-foreground border-border border-b pb-2 text-left text-xs font-normal;
-}
-.ledger-table td {
-	@apply border-border text-foreground border-b py-3;
-}
-.ledger-table tr:last-child td {
-	@apply border-b-0;
-}
-.ledger-table td:first-child,
-.ledger-table th:first-child {
-	@apply text-muted-foreground w-16 pr-4;
-}
-.ledger-table .ledger-amount {
-	@apply text-right whitespace-nowrap;
-}
-.ledger-table td.ledger-amount {
-	@apply font-semibold;
-}
-.ledger figcaption {
-	@apply border-border border-t px-5 py-4 text-xs sm:px-6;
-}
-.ledger figcaption {
-	text-wrap: pretty;
+.landing-hero-form {
+	@apply flex w-full max-w-md flex-col gap-4;
+	grid-area: form;
 }
 
-/* Planned steps: ruled rows instead of a card grid. */
-/* The section's own rule frames the list, so it carries no outer borders. */
-.landing-steps {
-	@apply grid grid-cols-1;
+/* Voice note: square bars like the rest of Mist, played in foreground. */
+.voice-note {
+	@apply flex min-w-0 flex-col gap-4 lg:gap-6;
+	grid-area: voice;
 }
-.landing-step {
-	@apply border-border grid grid-cols-1 gap-x-8 gap-y-2 border-b py-6 sm:grid-cols-[7rem_minmax(0,1fr)];
+.voice-wave {
+	@apply flex items-center gap-4 sm:gap-6;
 }
-.landing-step-channel {
-	@apply font-heading text-muted-foreground text-xs leading-7 tracking-widest uppercase sm:row-span-2;
+/* A real control: it replays the example. Outlined, so the page's only
+   filled button stays the waitlist submit. */
+.voice-play {
+	@apply border-foreground text-foreground grid size-11 shrink-0 cursor-pointer place-items-center border sm:size-14;
+	transition:
+		background-color 150ms ease-out,
+		scale 100ms ease-out;
 }
-.landing-step p {
-	@apply max-w-xl;
+.voice-play:hover {
+	@apply bg-secondary;
 }
-.landing-step:first-child {
-	@apply pt-0;
+.voice-play:active {
+	scale: 0.96;
 }
-.landing-step:last-child {
-	@apply border-b-0 pb-0;
+.voice-wave-track {
+	/* Behind the hero's text, which the bars fall past on scroll. */
+	@apply relative -z-10 flex h-14 min-w-0 flex-1 sm:h-24;
 }
-.landing-reason {
-	@apply sm:grid-cols-1;
+.voice-wave-bars {
+	@apply flex h-full w-full items-center justify-between gap-[2px];
 }
-/* Sections share the hero's left edge. On wide screens each reads like a
-   ledger entry: the heading in the left column, the content in the right. */
+.voice-wave-bar {
+	@apply bg-muted w-full max-w-2;
+	min-height: 3px;
+}
+.voice-wave-played {
+	@apply absolute inset-0 flex;
+}
+.voice-wave-played .voice-wave-bar {
+	@apply bg-foreground;
+}
+.voice-duration {
+	@apply text-muted-foreground shrink-0 text-sm tabular-nums;
+}
+.voice-transcript {
+	@apply font-heading text-foreground text-xl leading-snug text-balance sm:text-2xl lg:pl-20;
+}
+.voice-transcript q {
+	quotes: "“" "”";
+}
+
+/* The bot's draft reply and its inline keyboard. */
+.voice-draft {
+	@apply flex min-w-0 flex-col gap-3 self-start;
+	grid-area: draft;
+}
+@media (width >= 64rem) {
+	.voice-draft {
+		@apply pl-20;
+	}
+}
+.bot-draft {
+	@apply flex w-full max-w-md flex-col gap-1;
+}
+.bot-draft-message {
+	@apply bg-card border-border flex flex-col gap-2 border p-4;
+}
+.landing .bot-draft-sender {
+	@apply font-heading text-muted-foreground text-xs tracking-widest uppercase;
+}
+.landing .bot-draft-summary {
+	@apply text-foreground text-base tabular-nums;
+}
+.bot-draft-amount {
+	@apply font-semibold whitespace-nowrap;
+}
+.landing .bot-draft-note {
+	@apply text-sm;
+}
+/* The parsed summary stays put; under it, the pending note and (after
+   Confirmar) the saved line share one cell, so the proof of "nothing saved
+   before your OK" is still readable once the demo settles. */
+.bot-draft-body {
+	@apply grid;
+}
+.bot-draft-pending,
+.bot-draft-saved {
+	grid-area: 1 / 1;
+	transition:
+		opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),
+		visibility 200ms;
+}
+.landing .bot-draft-saved {
+	@apply text-foreground flex items-center gap-2 self-center text-base;
+}
+.bot-draft[data-step="saved"] .bot-draft-pending,
+.bot-draft[data-step="draft"] .bot-draft-saved {
+	@apply invisible opacity-0;
+}
+/* After Confirmar the keyboard fades out and the history row fades into the
+   same cell, so the card never changes height (no layout shift below it). */
+.bot-draft-after {
+	@apply grid;
+}
+.bot-draft-after > * {
+	grid-area: 1 / 1;
+}
+.bot-draft-after > .bot-keyboard {
+	transition:
+		opacity 200ms cubic-bezier(0.16, 1, 0.3, 1),
+		visibility 200ms;
+}
+.bot-draft[data-step="saved"] .bot-draft-after > .bot-keyboard {
+	@apply invisible opacity-0;
+}
+.bot-draft-after > .voice-ledger-row {
+	@apply self-start;
+}
+.bot-keyboard {
+	@apply grid grid-cols-2 gap-1;
+}
+/* Illustrated keys: outlined, not filled, so they don't read as this page's
+   own buttons. The tapped key fills tonally with a foreground edge. */
+.bot-key {
+	@apply border-border text-muted-foreground border px-3 py-2.5 text-center text-sm;
+	transition:
+		background-color 150ms ease-out,
+		border-color 150ms ease-out,
+		color 150ms ease-out;
+}
+.bot-key-wide {
+	@apply col-span-2;
+}
+.bot-key[data-pressed="true"] {
+	@apply bg-secondary border-foreground text-foreground;
+}
+.voice-ledger-row {
+	@apply border-border flex max-w-md flex-col gap-2 border-t pt-3;
+}
+.voice-ledger-label {
+	@apply font-heading text-muted-foreground text-xs tracking-widest uppercase;
+}
+.voice-ledger-entry {
+	@apply grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-baseline gap-x-3 text-sm tabular-nums sm:grid-cols-[3.5rem_minmax(0,1fr)_auto_6rem];
+}
+.voice-ledger-entry time,
+.voice-ledger-category {
+	@apply text-muted-foreground;
+}
+.voice-ledger-category {
+	@apply hidden sm:block;
+}
+.voice-ledger-amount {
+	@apply text-foreground text-right font-semibold whitespace-nowrap;
+}
+.landing .voice-draft-caption,
+.landing .landing-demo-caption {
+	@apply max-w-md text-xs;
+}
+
+/* Sections read like ledger entries: the heading on the left, the proof on
+   the right, a hairline between them. */
 .landing-section {
-	@apply border-border scroll-mt-8 border-t py-14 sm:py-16 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16;
+	@apply relative scroll-mt-8 py-20 sm:py-28 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:gap-20 lg:py-32;
 }
-[data-section-reveal]:focus-within {
-	opacity: 1 !important;
-	transform: none !important;
+/* The hairline is its own box so the scroll can draw it. */
+.landing-section::before {
+	@apply bg-border absolute inset-x-0 top-0 h-px origin-left;
+	content: "";
+	transform: scaleX(var(--rule-scale, 1));
 }
 .landing-section-heading {
-	@apply mb-8 flex max-w-xl flex-col gap-4 text-left lg:mb-0;
+	@apply mb-12 flex max-w-xl flex-col gap-5 text-left lg:mb-0;
 }
 .landing .landing-section-heading > h2 {
 	@apply lg:text-3xl;
 }
-.landing-faq-body {
-	@apply w-full;
+
+.text-demo {
+	@apply flex w-full min-w-0 max-w-md flex-col gap-3 sm:mx-auto;
+}
+.text-demo-message {
+	/* Above the reply it overlaps while it is being typed large. */
+	@apply relative z-10 bg-secondary text-foreground border-border self-end border px-4 py-2.5 tabular-nums;
+}
+
+/* A block box, so the typing reveal can clip it. */
+.text-demo-typed {
+	@apply inline-block;
+}
+
+.landing-abilities {
+	@apply border-border mt-8 flex flex-col border-t;
+}
+.landing-abilities li {
+	@apply border-border flex flex-col gap-1.5 border-b py-5;
+}
+.landing .landing-abilities h3 {
+	@apply text-base;
+}
+.landing .landing-abilities p {
+	@apply text-sm;
+}
+
+/* Web preview: the dashboard's month view, in miniature. */
+.web-preview {
+	@apply bg-card border-border flex min-w-0 flex-col self-start border text-sm tabular-nums;
+}
+.web-preview-header {
+	@apply border-border flex items-baseline justify-between gap-4 border-b p-5;
+}
+.web-preview-month {
+	@apply font-heading text-muted-foreground text-xs tracking-widest uppercase;
+}
+.web-preview-total {
+	@apply font-heading text-foreground text-3xl font-medium tracking-tight sm:text-4xl;
+}
+.web-preview-search {
+	@apply border-border text-muted-foreground mx-5 mt-5 flex items-center gap-2 border px-3 py-2;
+}
+.web-preview-table {
+	@apply mx-5 mt-3 border-collapse;
+	width: calc(100% - 2.5rem);
+}
+.web-preview-table td {
+	@apply border-border text-foreground border-b py-2.5 pr-3;
+}
+.web-preview-table tr:last-child td {
+	@apply border-b-0;
+}
+.web-preview-day,
+.web-preview-category {
+	@apply text-muted-foreground whitespace-nowrap;
+}
+.web-preview-category {
+	@apply hidden sm:table-cell;
+}
+.web-preview-amount {
+	@apply text-right font-semibold whitespace-nowrap;
+}
+.web-preview-table td.web-preview-amount {
+	@apply pr-0;
+}
+.web-preview-breakdown {
+	@apply border-border mt-2 flex flex-col gap-3 border-t p-5;
+}
+.web-preview-label {
+	@apply font-heading text-muted-foreground text-xs tracking-widest uppercase;
+}
+.web-preview-breakdown li {
+	@apply grid grid-cols-[6.5rem_minmax(0,1fr)_6rem] items-center gap-3 py-1;
+}
+.web-preview-breakdown li > span:first-child {
+	@apply text-foreground truncate;
+}
+.web-preview-bar {
+	@apply bg-muted block h-2;
+}
+.web-preview-bar > span {
+	@apply bg-chart-1 block h-full;
+}
+.web-preview-toast {
+	@apply bg-popover border-border text-foreground mx-5 mb-5 flex items-center justify-between gap-4 border px-4 py-3;
+}
+.web-preview-undo {
+	@apply font-medium underline underline-offset-4;
+}
+.landing .web-preview-caption {
+	@apply border-border border-t px-5 py-4 text-xs;
+}
+
+/* The bank statement: one line set large, no container. */
+.landing-statement {
+	@apply border-border flex flex-col gap-6 border-t py-24 sm:py-36;
+}
+.landing .landing-statement h2 {
+	@apply max-w-4xl sm:text-5xl;
+	letter-spacing: -0.03em;
+}
+.landing .landing-statement p {
+	@apply max-w-2xl sm:text-lg;
+}
+
+/* With motion the statement becomes a full-screen, inverted scene: the wall
+   is foreground, so the text takes the background colour in both themes. */
+.statement-wall {
+	@apply hidden;
+}
+.landing-statement[data-wall] {
+	@apply relative isolate min-h-lvh justify-center border-t-0;
+}
+.landing-statement[data-wall] .statement-wall {
+	@apply absolute inset-y-0 left-1/2 -z-10 flex w-screen -translate-x-1/2;
+}
+/* Bars overlap by a pixel, so the closed wall shows no seams. */
+.statement-wall > span {
+	@apply bg-foreground -mr-px flex-1 origin-bottom;
+}
+.landing .landing-statement[data-wall] h2 {
+	@apply text-background max-w-none;
+	font-size: clamp(2.5rem, 7.5vw, 6.5rem);
+	line-height: 1.1;
+}
+.landing .landing-statement[data-wall] > p {
+	@apply text-background;
+}
+.statement-strike {
+	@apply relative inline-block;
+}
+.statement-strike::after {
+	@apply bg-background absolute inset-x-0 inset-y-[10%] origin-left;
+	content: "";
+	transform: scale(var(--strike-x, 0), var(--strike-y, 0.08));
+}
+
+/* Poster type, edge to edge; squares between words, like the wave's bars. */
+.landing-ticker {
+	@apply relative left-1/2 flex w-screen -translate-x-1/2 flex-col overflow-x-clip pb-16 select-none sm:pb-24;
+}
+.landing-ticker-row {
+	@apply font-heading text-foreground flex w-max leading-none font-medium uppercase;
+	font-size: clamp(4.5rem, 15vw, 14rem);
+	letter-spacing: -0.04em;
+}
+.landing-ticker-row + .landing-ticker-row {
+	@apply text-muted-foreground opacity-40;
+}
+.landing-ticker-row > span {
+	@apply flex items-center;
+}
+.landing-ticker-row > span::after {
+	@apply mx-[0.3em] size-[0.28em] bg-current;
+	content: "";
+}
+
+.landing-access-steps {
+	@apply mt-8 flex flex-col gap-4;
+	counter-reset: access-step;
+}
+.landing-access-steps li {
+	@apply text-muted-foreground grid grid-cols-[2rem_minmax(0,1fr)] text-sm leading-relaxed;
+	counter-increment: access-step;
+}
+.landing-access-steps li::before {
+	@apply text-foreground font-heading tabular-nums;
+	content: counter(access-step) ".";
 }
 .landing-form {
 	@apply w-full max-w-md text-left;
@@ -178,20 +465,14 @@
 	outline-offset: 4px;
 }
 .landing-footer {
-	@apply flex items-center justify-between gap-2 py-6 text-left text-sm text-muted-foreground sm:gap-4;
+	@apply border-border flex items-center justify-between gap-2 border-t py-8 text-left text-sm text-muted-foreground sm:gap-4;
 }
 
 .landing-footer > [data-slot="button"] {
-	@apply shrink-0 pr-0 pl-1 text-[0.6875rem] tracking-normal whitespace-nowrap;
+	@apply shrink-0 pr-0 pl-1 text-xs whitespace-nowrap;
 }
 
 /* Central typography roles for the landing's shadcn components. */
-.landing [data-slot="card-title"] {
-	@apply text-base leading-snug font-semibold text-foreground;
-}
-.landing [data-slot="card-description"] {
-	@apply text-base leading-relaxed font-normal text-muted-foreground;
-}
 .landing [data-slot="accordion-trigger"] {
 	@apply text-base leading-relaxed font-medium;
 }
@@ -200,6 +481,52 @@
 }
 .landing [data-slot="field-description"] {
 	@apply text-sm leading-relaxed font-normal;
+}
+
+/* Phones and tablets get their own cadence: one column has no side-by-side
+   separation to lean on, so the steps between groups do that work. Tight
+   inside a group (8-16px), wide between groups (40-64px), widest between
+   sections (96-128px each side of the hairline). Desktop is set above. */
+@media (width < 64rem) {
+	.landing-hero {
+		@apply gap-y-0 pb-24 sm:pb-28;
+	}
+	.voice-note {
+		@apply mt-10 gap-5;
+	}
+	.voice-draft {
+		@apply mt-12;
+	}
+	.landing-hero-form {
+		@apply mt-16;
+	}
+	.landing-lead {
+		@apply mt-16;
+	}
+	.landing-section {
+		@apply py-24 sm:py-32;
+	}
+	.landing-section-heading {
+		@apply mb-16 gap-4;
+	}
+	.landing-abilities {
+		@apply mt-12;
+	}
+	.landing-abilities li {
+		@apply py-6;
+	}
+	.landing .landing-demo-caption {
+		@apply mt-2;
+	}
+	.landing-statement {
+		@apply gap-5 py-28 sm:py-36;
+	}
+	.landing-access-steps {
+		@apply mt-10 gap-5;
+	}
+	.landing-footer {
+		@apply py-10;
+	}
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -224,8 +551,8 @@
 }
 
 /* Keep reading and interaction available at the first paint, independent of motion. */
-.landing p,
-.landing [data-slot="card-description"] {
+/* Captions and list items too, so no line ends on a lone word. */
+.landing :is(p, li, figcaption) {
 	text-wrap: pretty;
 }
 [data-landing] :is(a, button, input):focus-visible {
@@ -239,9 +566,9 @@
 	border-color: var(--destructive);
 }
 
-#waitlist-help a {
-	@apply mt-3 block;
+.landing-waitlist-help a {
+	@apply mt-3 flex min-h-6 items-center;
 }
-#lista-de-espera [data-slot="field"] {
+.landing-waitlist [data-slot="field"] {
 	@apply gap-3;
 }

@@ -79,9 +79,7 @@ export default function Header() {
 					>
 						<NavigationMenuList>
 							<NavigationMenuItem>
-								<NavigationMenuLink href="#como-funciona">
-									Como funciona
-								</NavigationMenuLink>
+								<NavigationMenuLink href="#na-web">Na web</NavigationMenuLink>
 							</NavigationMenuItem>
 							<NavigationMenuItem>
 								<NavigationMenuLink href="#duvidas">Dúvidas</NavigationMenuLink>
@@ -94,13 +92,12 @@ export default function Header() {
 						// Access is invite-only, so signing in is for the few who already
 						// have an account; it stays quiet next to the waitlist call to action.
 						<p className="text-muted-foreground mr-2 text-sm">
-							<span className="hidden md:inline">Já tem convite? </span>
+							<span className="hidden md:inline">Já tem conta? </span>
 							<Link
 								to="/login"
 								className="text-foreground inline-flex min-h-11 items-center underline underline-offset-4"
 							>
-								<span className="md:hidden">Minha conta</span>
-								<span className="hidden md:inline">Entrar</span>
+								Entrar
 							</Link>
 						</p>
 					)}

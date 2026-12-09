@@ -1,7 +1,13 @@
-import { RiArrowDownLine } from "@remixicon/react";
+import { RiArrowUpLine } from "@remixicon/react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { LandingLedger } from "@/components/landing-ledger";
+import { BotDraft } from "@/components/landing-bot-draft";
+import { LandingTicker } from "@/components/landing-ticker";
+import {
+	LandingVoiceDraft,
+	LandingVoiceNote,
+} from "@/components/landing-voice-demo";
 import { LandingWaitlistForm } from "@/components/landing-waitlist-form";
+import { LandingWebPreview } from "@/components/landing-web-preview";
 import {
 	Accordion,
 	AccordionContent,
@@ -9,7 +15,8 @@ import {
 	AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
-import { useLandingMotion } from "@/lib/animation/use-landing-motion";
+import { useLandingScrollMotion } from "@/lib/animation/use-landing-scroll-motion";
+import { useVoiceDemoMotion } from "@/lib/animation/use-voice-demo-motion";
 import { sessionQueryOptions } from "@/lib/session-query";
 
 export const Route = createFileRoute("/")({
@@ -20,135 +27,162 @@ export const Route = createFileRoute("/")({
 	},
 });
 
-const plannedSteps = [
+const webAbilities = [
 	{
-		channel: "Telegram",
-		title: "Envie o gasto ao bot",
-		description:
-			"Você vai mandar o valor e a descrição na conversa, na hora em que pagar, sem abrir a web.",
+		title: "Busque em todos os meses",
+		description: "Encontre um gasto pela descrição, mesmo de meses atrás.",
 	},
 	{
-		channel: "Web",
-		title: "Encontre um gasto",
+		title: "Corrija o que o bot anotou",
 		description:
-			"Você vai poder buscar despesas por descrição ou valor no seu histórico.",
+			"Ajuste valor, descrição, categoria ou data de qualquer registro.",
 	},
 	{
-		channel: "Web",
-		title: "Corrija o que precisar",
+		title: "Desfaça na hora",
+		description: "Toda edição e exclusão pode ser desfeita logo em seguida.",
+	},
+	{
+		title: "Lance sem o bot",
 		description:
-			"Você vai poder ajustar o valor e a descrição de um registro pela web.",
+			"Esqueceu de mandar na hora? Adicione a despesa direto na web.",
 	},
 ];
 
-const telegramReasons = [
+// The real path from waitlist to the bot (README: invites and approval;
+// the invite link expires in 48 hours, access.service.ts).
+const accessSteps = [
+	"Você deixa seu e-mail aqui.",
+	"Quando houver vaga, o convite chega nesse e-mail. O link vale por 48 horas.",
+	"Você cria a conta, e ela passa por aprovação.",
+	"No painel, você conecta seu Telegram. O vínculo com o bot também é aprovado.",
+];
+
+const frequentQuestions = [
 	{
-		title: "Nenhum app novo para abrir",
-		description:
-			"O registro acontece numa conversa do Telegram, o mesmo aplicativo em que você já troca mensagens.",
+		question: "Quando posso começar a usar?",
+		answer:
+			"Ainda não há data. Os convites vão para quem está na lista de espera, e cada conta passa por aprovação antes do primeiro acesso.",
 	},
 	{
-		title: "Na hora, não no fim do mês",
-		description:
-			"Anotar no momento do pagamento evita reconstruir o mês de memória e esquecer o café de terça.",
+		question: "Preciso do Telegram para usar?",
+		answer:
+			"É o jeito mais rápido de registrar: você manda a despesa ao bot na hora em que paga. Se preferir, também dá para lançar direto na web.",
 	},
 	{
-		title: "Sem acesso ao seu banco",
-		description:
-			"O Fiscal de Bolso não pede senha nem conexão com a sua conta bancária. Você decide o que registrar.",
+		question: "E se o bot entender errado?",
+		answer:
+			"Antes de salvar, o bot mostra o valor, a descrição e a categoria que entendeu. Você confirma, cancela ou troca a categoria. Depois de salvo, ainda dá para corrigir na web.",
+	},
+	{
+		question: "Meus gastos do banco aparecem automaticamente?",
+		answer:
+			"Não. O Fiscal de Bolso não se conecta ao seu banco. Só entra o que você mandar ao bot e confirmar.",
 	},
 ];
+
+// The bars that close into the inverted wall behind the bank statement.
+const statementWallBars = Array.from({ length: 16 }, (_, bar) => bar);
 
 function HomeComponent() {
-	const motionScope = useLandingMotion();
+	const landingScope = useLandingScrollMotion();
+	const { scope: heroScope, replay: handleReplayExample } =
+		useVoiceDemoMotion();
 	return (
-		<main id="conteudo" ref={motionScope} className="landing">
-			<section className="landing-hero" aria-labelledby="hero-title">
-				<div className="landing-intro">
+		<main ref={landingScope} id="conteudo" className="landing">
+			<section
+				ref={heroScope}
+				className="landing-hero"
+				aria-labelledby="hero-title"
+			>
+				<div className="landing-hero-title">
 					<h1 id="hero-title">
-						Anote cada gasto no Telegram, na hora.{" "}
-						<span className="landing-headline-accent">
-							Confira tudo na web depois.
-						</span>
+						<span className="landing-headline-setup">Fale o gasto.</span> Nada é
+						salvo antes do seu OK.
 					</h1>
-					<p className="landing-lead">
-						O Fiscal de Bolso está em desenvolvimento e vai abrir por convite.
-						Quando abrir, você vai mandar o valor e a descrição ao bot, e o
-						registro vai aparecer no seu histórico na web.
-					</p>
-					<div className="landing-actions">
-						<Button
-							size="lg"
-							nativeButton={false}
-							role="link"
-							render={<a href="#lista-de-espera" />}
-						>
-							<span className="landing-action-label">
-								Entrar na lista de espera
-								<RiArrowDownLine aria-hidden="true" />
-							</span>
-						</Button>
-						<Button
-							variant="link"
-							size="lg"
-							className="px-0"
-							nativeButton={false}
-							role="link"
-							render={<a href="#como-funciona" />}
-						>
-							<span className="landing-action-label">
-								Ver como funciona
-								<RiArrowDownLine aria-hidden="true" />
-							</span>
-						</Button>
-					</div>
 				</div>
-				<LandingLedger />
+				{/* Its own grid item: under the h1 on wide screens, after the form on
+				    phones, where the demo already shows what it says. */}
+				<p className="landing-lead">
+					Mande ao bot do Telegram um áudio de até 10 segundos ou uma mensagem.
+					Ele devolve valor, descrição e categoria e só salva quando você
+					confirma.
+				</p>
+				<LandingVoiceNote onReplay={handleReplayExample} />
+				<div className="landing-hero-form">
+					<LandingWaitlistForm privacyNote="link" />
+				</div>
+				<LandingVoiceDraft />
+			</section>
+
+			<LandingTicker />
+
+			<section
+				id="por-texto"
+				className="landing-section"
+				aria-labelledby="text-title"
+			>
+				<header className="landing-section-heading">
+					<h2 id="text-title">Prefere digitar? Funciona igual.</h2>
+					<p>
+						Escreva o valor e a descrição, como num bloco de notas. Se a
+						categoria não for a certa, troque antes de confirmar.
+					</p>
+				</header>
+				<figure className="text-demo" aria-labelledby="text-demo-caption">
+					<p className="text-demo-message">
+						<span className="sr-only">Você escreve: </span>
+						<span className="text-demo-typed" data-typed-message>
+							12,50 Café
+						</span>
+					</p>
+					<BotDraft
+						amountCents={1250}
+						description="Café"
+						category="Alimentação"
+					/>
+					<figcaption id="text-demo-caption" className="landing-demo-caption">
+						Exemplo com valor fictício.
+					</figcaption>
+				</figure>
 			</section>
 
 			<section
-				id="como-funciona"
+				id="na-web"
 				className="landing-section"
-				aria-labelledby="steps-title"
+				aria-labelledby="web-title"
 			>
 				<header className="landing-section-heading">
-					<h2 id="steps-title">Como vai funcionar</h2>
+					<h2 id="web-title">Na web, o mês inteiro em ordem.</h2>
 					<p>
-						A primeira versão terá um caminho curto: registrar no Telegram e
-						organizar na web.
+						O total do mês, quanto foi para cada categoria e cada registro, com
+						o valor alinhado para ler de relance.
 					</p>
+					<ul className="landing-abilities">
+						{webAbilities.map(({ title, description }) => (
+							<li key={title}>
+								<h3>{title}</h3>
+								<p>{description}</p>
+							</li>
+						))}
+					</ul>
 				</header>
-				<ol className="landing-steps">
-					{plannedSteps.map(({ channel, title, description }) => (
-						<li key={title} className="landing-step">
-							<span className="landing-step-channel">{channel}</span>
-							<h3>{title}</h3>
-							<p>{description}</p>
-						</li>
-					))}
-				</ol>
+				<LandingWebPreview />
 			</section>
 
-			<section
-				id="por-que-telegram"
-				className="landing-section"
-				aria-labelledby="reasons-title"
-			>
-				<header className="landing-section-heading">
-					<h2 id="reasons-title">Por que no Telegram</h2>
-					<p>
-						Um registro só ajuda se for feito. Por isso o caminho para anotar um
-						gasto precisa ser o mais curto possível.
-					</p>
-				</header>
-				<ul className="landing-steps">
-					{telegramReasons.map(({ title, description }) => (
-						<li key={title} className="landing-step landing-reason">
-							<h3>{title}</h3>
-							<p>{description}</p>
-						</li>
+			<section className="landing-statement" aria-labelledby="bank-title">
+				<div className="statement-wall" aria-hidden="true">
+					{statementWallBars.map((bar) => (
+						<span key={bar} />
 					))}
-				</ul>
+				</div>
+				<h2 id="bank-title">
+					O Fiscal de Bolso não pede a{" "}
+					<span className="statement-strike">senha</span> do seu banco.
+				</h2>
+				<p>
+					Nem conexão com a sua conta, nem leitura de extrato. Só entra o que
+					você mandar ao bot e confirmar.
+				</p>
 			</section>
 
 			<section
@@ -158,10 +192,12 @@ function HomeComponent() {
 			>
 				<header className="landing-section-heading">
 					<h2 id="waitlist-title">Entre na lista de espera</h2>
-					<p>
-						Deixe seu e-mail e avisamos quando houver vaga. O acesso abre por
-						convite, e cada conta passa por aprovação.
-					</p>
+					<p>Do e-mail ao primeiro gasto pelo bot, são quatro passos.</p>
+					<ol className="landing-access-steps">
+						{accessSteps.map((step) => (
+							<li key={step}>{step}</li>
+						))}
+					</ol>
 				</header>
 				<div className="landing-form">
 					<LandingWaitlistForm />
@@ -170,43 +206,20 @@ function HomeComponent() {
 
 			<section
 				id="duvidas"
-				className="landing-section landing-faq"
+				className="landing-section"
 				aria-labelledby="faq-title"
 			>
 				<header className="landing-section-heading">
-					<h2 id="faq-title">Dúvidas sobre o acesso</h2>
+					<h2 id="faq-title">Dúvidas frequentes</h2>
 				</header>
-				<div className="landing-faq-body">
-					<Accordion multiple>
-						<AccordionItem value="faq-1">
-							<AccordionTrigger>Quando posso começar a usar?</AccordionTrigger>
-							<AccordionContent>
-								Ainda não há data. Os convites vão para quem está na lista de
-								espera, e cada conta passa por aprovação antes do primeiro
-								acesso.
-							</AccordionContent>
+				<Accordion multiple>
+					{frequentQuestions.map(({ question, answer }) => (
+						<AccordionItem key={question} value={question}>
+							<AccordionTrigger>{question}</AccordionTrigger>
+							<AccordionContent>{answer}</AccordionContent>
 						</AccordionItem>
-						<AccordionItem value="faq-2">
-							<AccordionTrigger>
-								Preciso do Telegram para usar?
-							</AccordionTrigger>
-							<AccordionContent>
-								Sim, para registrar. O envio de despesas foi pensado para a
-								conversa com o bot do Telegram. A web vai servir para consultar
-								e organizar o que você registrou.
-							</AccordionContent>
-						</AccordionItem>
-						<AccordionItem value="faq-3">
-							<AccordionTrigger>
-								Meus gastos do banco aparecem automaticamente?
-							</AccordionTrigger>
-							<AccordionContent>
-								Não. O Fiscal de Bolso não se conecta ao seu banco. Você
-								registra cada despesa enviando uma mensagem ao bot do Telegram.
-							</AccordionContent>
-						</AccordionItem>
-					</Accordion>
-				</div>
+					))}
+				</Accordion>
 			</section>
 
 			<footer className="landing-footer">
@@ -224,9 +237,10 @@ function HomeComponent() {
 					size="lg"
 					nativeButton={false}
 					role="link"
-					render={<a href="#inicio" />}
+					render={<a href="#lista-de-espera" />}
 				>
-					Voltar ao início <span aria-hidden="true">↑</span>
+					Entrar na lista de espera
+					<RiArrowUpLine aria-hidden="true" />
 				</Button>
 			</footer>
 		</main>

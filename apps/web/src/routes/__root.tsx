@@ -34,7 +34,7 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 			{
 				name: "description",
 				content:
-					"Fiscal de Bolso está sendo construído para registrar despesas pelo Telegram e revisar seus lançamentos na web. Entre na lista de espera.",
+					"Mande o gasto por áudio ou mensagem ao bot do Telegram; nada é salvo antes do seu OK. Confira tudo na web. Acesso por convite: entre na lista de espera.",
 			},
 		],
 		links: [

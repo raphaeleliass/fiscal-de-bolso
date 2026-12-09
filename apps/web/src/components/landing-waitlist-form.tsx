@@ -9,7 +9,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { RiCheckLine, RiErrorWarningLine } from "@remixicon/react";
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { requestWaitlist } from "@/components/landing-waitlist-request";
@@ -66,7 +66,22 @@ async function joinWaitlist(email: string) {
 	return email;
 }
 
-export function LandingWaitlistForm() {
+type LandingWaitlistFormProps = {
+	/**
+	 * "full" explains what the e-mail is used for; "link" keeps only the link to
+	 * the privacy page, for the hero, where the full note is one scroll away.
+	 */
+	privacyNote?: "full" | "link";
+};
+
+export function LandingWaitlistForm({
+	privacyNote = "full",
+}: LandingWaitlistFormProps) {
+	// The page shows the form twice (hero and closing section), so ids are unique per instance.
+	const fieldId = useId();
+	const emailId = `${fieldId}-email`;
+	const feedbackId = `${fieldId}-feedback`;
+	const helpId = `${fieldId}-help`;
 	// noValidate on the form keeps the browser's own bubble (in its language
 	// and style) from covering these messages; Zod checks the e-mail instead.
 	const form = useForm<WaitlistValues>({
@@ -97,32 +112,35 @@ export function LandingWaitlistForm() {
 
 	return (
 		<form
-			onSubmit={form.handleSubmit(({ email }) => waitlist.mutate(email))}
+			className="landing-waitlist"
+			onSubmit={form.handleSubmit(({ email }) => {
+				// A second press while sending is ignored rather than disabled, so
+				// keyboard focus stays on the button through the request.
+				if (!waitlist.isPending) waitlist.mutate(email);
+			})}
 			noValidate
 		>
 			<FieldGroup>
 				<Field>
-					<FieldLabel htmlFor="waitlist-email">Seu e-mail</FieldLabel>
+					<FieldLabel htmlFor={emailId}>
+						E-mail para receber o convite
+					</FieldLabel>
 					<Input
 						{...form.register("email", {
 							// Editing the e-mail clears the last server answer.
 							onChange: () => waitlist.reset(),
 						})}
-						id="waitlist-email"
+						id={emailId}
 						type="email"
 						variant="comfortable"
 						autoComplete="email"
 						maxLength={254}
 						readOnly={waitlist.isPending}
-						aria-describedby="waitlist-feedback waitlist-help"
+						aria-describedby={`${feedbackId} ${helpId}`}
 						aria-invalid={isInvalidEmail || undefined}
 						placeholder="voce@exemplo.com"
 					/>
-					<p
-						id="waitlist-feedback"
-						aria-live="polite"
-						className="landing-feedback"
-					>
+					<p id={feedbackId} aria-live="polite" className="landing-feedback">
 						{errorMessage ? (
 							<>
 								<RiErrorWarningLine
@@ -133,18 +151,27 @@ export function LandingWaitlistForm() {
 							</>
 						) : null}
 					</p>
-					<FieldDescription id="waitlist-help">
-						Usaremos seu e-mail só para avisar sobre o acesso. Você pode
-						removê-lo da lista quando quiser.{" "}
+				</Field>
+				<Field>
+					<Button
+						type="submit"
+						size="lg"
+						aria-disabled={waitlist.isPending || undefined}
+						className="aria-disabled:cursor-progress aria-disabled:opacity-50"
+					>
+						{waitlist.isPending ? "Enviando…" : "Entrar na lista de espera"}
+					</Button>
+					<FieldDescription id={helpId} className="landing-waitlist-help">
+						{privacyNote === "full" ? (
+							<>
+								Usaremos seu e-mail só para avisar sobre o acesso. Você pode
+								removê-lo da lista quando quiser.{" "}
+							</>
+						) : null}
 						<Link to="/privacidade" className="underline underline-offset-4">
 							Como tratamos seu e-mail
 						</Link>
 					</FieldDescription>
-				</Field>
-				<Field>
-					<Button type="submit" size="lg" disabled={waitlist.isPending}>
-						{waitlist.isPending ? "Enviando…" : "Entrar na lista de espera"}
-					</Button>
 				</Field>
 			</FieldGroup>
 		</form>
