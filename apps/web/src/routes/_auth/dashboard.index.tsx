@@ -17,6 +17,7 @@ import {
 	type Expense,
 	groupExpensesByDay,
 	matchesSearch,
+	suggestCategories,
 } from "./-dashboard/expense";
 import { ExpenseLedger } from "./-dashboard/expense-ledger";
 import { ExpenseSheet } from "./-dashboard/expense-sheet";
@@ -214,6 +215,7 @@ function LedgerPage() {
 				key={sheet.session}
 				isOpen={sheet.isOpen}
 				expense={sheet.expense}
+				categorySuggestions={suggestCategories(allExpenses)}
 				onClose={handleSheetClose}
 				onSaved={handleExpenseSaved}
 				onDeleted={handleExpenseDeleted}

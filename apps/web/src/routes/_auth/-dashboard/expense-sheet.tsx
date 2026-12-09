@@ -1,6 +1,7 @@
 import {
 	Field,
 	FieldDescription,
+	FieldError,
 	FieldGroup,
 	FieldLabel,
 } from "@fiscal-de-bolso/ui/components/field";
@@ -17,19 +18,25 @@ import {
 	SheetTitle,
 } from "@/components/ui/sheet";
 import { api } from "@/lib/api";
+import { CategoryInput } from "./category-input";
 import {
 	centsToAmountInput,
+	combineDateAndTime,
 	type Expense,
 	formatCurrency,
-	formatFullDateTime,
+	localDayKey,
+	localTimeKey,
 	parseAmountToCents,
 } from "./expense";
+import { RecordedAtField, type RecordedAtValue } from "./recorded-at-field";
 import { useMediaQuery } from "./use-media-query";
 
 type ExpenseSheetProps = {
 	isOpen: boolean;
 	/** The expense being edited; omitted when creating a new one. */
 	expense?: Expense;
+	/** Categories to offer, most relevant first. */
+	categorySuggestions: string[];
 	onClose: () => void;
 	onSaved: (savedExpense: Expense, wasNew: boolean) => void;
 	onDeleted: (deletedExpense: Expense) => void;
@@ -39,14 +46,64 @@ type ExpenseSheetProps = {
 
 type SheetStatus = "editing" | "saving" | "confirming-delete" | "deleting";
 
+type FormValues = {
+	amount: string;
+	description: string;
+	category: string;
+	recordedAt: RecordedAtValue;
+};
+
+type FieldErrors = Partial<
+	Record<"amount" | "description" | "recordedAt", string>
+>;
+
+// The browser and server clocks can differ by a little; the server allows
+// the same few minutes before calling a date "in the future".
+const futureToleranceMs = 5 * 60 * 1000;
+
 const createExpenseId = () =>
 	Array.from(crypto.getRandomValues(new Uint32Array(4)), (part) =>
 		part.toString(16).padStart(8, "0"),
 	).join("");
 
+function initialValues(expense?: Expense): FormValues {
+	const recordedAt = expense ? new Date(expense.recordedAt) : new Date();
+	return {
+		amount: expense ? centsToAmountInput(expense.amountCents) : "",
+		description: expense?.description ?? "",
+		category: expense?.category ?? "",
+		recordedAt: {
+			dayKey: localDayKey(recordedAt),
+			timeKey: localTimeKey(recordedAt),
+		},
+	};
+}
+
+function validate(values: FormValues) {
+	const errors: FieldErrors = {};
+	const amountCents = parseAmountToCents(values.amount);
+	if (amountCents === null)
+		errors.amount = values.amount.trim()
+			? "Não entendi esse valor. Use o formato 12,50 ou 1.234,56."
+			: "Informe o valor, como 12,50.";
+	else if (amountCents === 0)
+		errors.amount = "Informe um valor maior que zero.";
+	if (!values.description.trim())
+		errors.description = "Informe uma descrição, como Café ou Mercado.";
+	const recordedAt = combineDateAndTime(
+		values.recordedAt.dayKey,
+		values.recordedAt.timeKey,
+	);
+	if (!recordedAt) errors.recordedAt = "Informe a data e o horário do gasto.";
+	else if (recordedAt.getTime() > Date.now() + futureToleranceMs)
+		errors.recordedAt = "A data não pode estar no futuro.";
+	return { errors, amountCents, recordedAt };
+}
+
 export function ExpenseSheet({
 	isOpen,
 	expense,
+	categorySuggestions,
 	onClose,
 	onSaved,
 	onDeleted,
@@ -55,22 +112,36 @@ export function ExpenseSheet({
 	const isNew = !expense;
 	const isWideScreen = useMediaQuery("(min-width: 640px)");
 	const [newExpenseId] = useState(createExpenseId);
-	const [amount, setAmount] = useState(
-		expense ? centsToAmountInput(expense.amountCents) : "",
-	);
-	const [description, setDescription] = useState(expense?.description ?? "");
-	const [category, setCategory] = useState(expense?.category ?? "");
+	const [startingValues] = useState(() => initialValues(expense));
+	const [values, setValues] = useState(startingValues);
+	const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 	const [status, setStatus] = useState<SheetStatus>("editing");
-	const [errorMessage, setErrorMessage] = useState("");
-	const [isAmountInvalid, setIsAmountInvalid] = useState(false);
+	const [serverError, setServerError] = useState("");
 	const amountInputRef = useRef<HTMLInputElement>(null);
+	const descriptionInputRef = useRef<HTMLInputElement>(null);
+	const dateInputRef = useRef<HTMLInputElement>(null);
 	const titleRef = useRef<HTMLHeadingElement>(null);
 
+	const hasRecordedAtChanged =
+		values.recordedAt.dayKey !== startingValues.recordedAt.dayKey ||
+		values.recordedAt.timeKey !== startingValues.recordedAt.timeKey;
 	const hasChanges =
-		amount !== (expense ? centsToAmountInput(expense.amountCents) : "") ||
-		description !== (expense?.description ?? "") ||
-		category !== (expense?.category ?? "");
+		values.amount !== startingValues.amount ||
+		values.description !== startingValues.description ||
+		values.category !== startingValues.category ||
+		hasRecordedAtChanged;
 	const isBusy = status === "saving" || status === "deleting";
+	const previewCents = parseAmountToCents(values.amount);
+
+	function updateField<Key extends keyof FormValues>(
+		key: Key,
+		value: FormValues[Key],
+	) {
+		setValues((current) => ({ ...current, [key]: value }));
+		setFieldErrors((current) =>
+			key in current ? { ...current, [key]: undefined } : current,
+		);
+	}
 
 	const confirmDiscard = () =>
 		!hasChanges || window.confirm("Descartar as alterações desta despesa?");
@@ -88,19 +159,13 @@ export function ExpenseSheet({
 	async function handleSubmit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (isBusy) return;
-		const amountCents = parseAmountToCents(amount);
-		if (!amountCents) {
-			setIsAmountInvalid(true);
-			setErrorMessage("Informe um valor maior que zero, como 12,50.");
-			amountInputRef.current?.focus();
-			return;
-		}
-		if (!description.trim()) {
-			setErrorMessage("Informe uma descrição, como Café ou Mercado.");
-			return;
-		}
+		const { errors, amountCents, recordedAt } = validate(values);
+		setFieldErrors(errors);
+		if (errors.amount) return amountInputRef.current?.focus();
+		if (errors.description) return descriptionInputRef.current?.focus();
+		if (errors.recordedAt) return dateInputRef.current?.focus();
 		setStatus("saving");
-		setErrorMessage("");
+		setServerError("");
 		try {
 			const savedExpense = await api<Expense>(
 				isNew
@@ -110,15 +175,20 @@ export function ExpenseSheet({
 					method: isNew ? "POST" : "PATCH",
 					body: JSON.stringify({
 						...(isNew ? { id: newExpenseId } : {}),
-						description,
-						category,
+						description: values.description,
+						category: values.category,
 						amountCents,
+						// Untouched, a new expense takes the server's "now" and an
+						// edited one keeps its exact original time.
+						...(hasRecordedAtChanged && recordedAt
+							? { recordedAt: recordedAt.toISOString() }
+							: {}),
 					}),
 				},
 			);
 			onSaved(savedExpense, isNew);
 		} catch (error) {
-			setErrorMessage((error as Error).message);
+			setServerError((error as Error).message);
 			setStatus("editing");
 		}
 	}
@@ -126,14 +196,14 @@ export function ExpenseSheet({
 	async function handleDelete() {
 		if (!expense || isBusy) return;
 		setStatus("deleting");
-		setErrorMessage("");
+		setServerError("");
 		try {
 			await api(`/api/expenses/${encodeURIComponent(expense.id)}`, {
 				method: "DELETE",
 			});
 			onDeleted(expense);
 		} catch (error) {
-			setErrorMessage((error as Error).message);
+			setServerError((error as Error).message);
 			setStatus("confirming-delete");
 		}
 	}
@@ -144,7 +214,7 @@ export function ExpenseSheet({
 				side={isWideScreen ? "right" : "bottom"}
 				initialFocus={isNew ? amountInputRef : titleRef}
 				finalFocus={getReturnFocusTarget}
-				className="data-[side=bottom]:max-h-[92dvh] data-[side=bottom]:overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-md"
+				className="data-[side=bottom]:max-h-[92dvh] data-[side=bottom]:overflow-y-auto data-[side=right]:w-full data-[side=right]:overflow-y-auto data-[side=right]:sm:max-w-md"
 			>
 				<SheetHeader className="gap-2 p-5 pr-16 sm:p-6 sm:pr-16">
 					<SheetTitle
@@ -155,9 +225,9 @@ export function ExpenseSheet({
 						{isNew ? "Nova despesa" : "Editar despesa"}
 					</SheetTitle>
 					<SheetDescription>
-						{expense
-							? `Registrada em ${formatFullDateTime(expense.recordedAt)}.`
-							: "Entra no histórico com a data e o horário de agora."}
+						{isNew
+							? "Se o gasto foi em outro dia, ajuste a data."
+							: "Corrija qualquer campo, inclusive a data."}
 					</SheetDescription>
 				</SheetHeader>
 
@@ -167,7 +237,7 @@ export function ExpenseSheet({
 					className="flex flex-1 flex-col gap-6 px-5 pb-5 sm:px-6 sm:pb-6"
 				>
 					<FieldGroup>
-						<Field>
+						<Field data-invalid={Boolean(fieldErrors.amount) || undefined}>
 							<FieldLabel htmlFor="expense-amount">Valor (R$)</FieldLabel>
 							<Input
 								ref={amountInputRef}
@@ -180,41 +250,70 @@ export function ExpenseSheet({
 								maxLength={12}
 								placeholder="0,00"
 								readOnly={isBusy}
-								aria-invalid={isAmountInvalid || undefined}
-								aria-describedby="expense-sheet-feedback"
+								aria-invalid={Boolean(fieldErrors.amount) || undefined}
+								aria-describedby="expense-amount-hint"
 								className="font-heading text-lg tabular-nums"
-								value={amount}
-								onChange={(event) => {
-									setAmount(event.target.value);
-									setIsAmountInvalid(false);
-								}}
+								value={values.amount}
+								onChange={(event) => updateField("amount", event.target.value)}
 							/>
+							{fieldErrors.amount ? (
+								<FieldError id="expense-amount-hint">
+									{fieldErrors.amount}
+								</FieldError>
+							) : (
+								<FieldDescription
+									id="expense-amount-hint"
+									className="tabular-nums"
+								>
+									{previewCents
+										? `Será salvo como ${formatCurrency(previewCents)}`
+										: "Ex.: 12,50 ou 1.234,56"}
+								</FieldDescription>
+							)}
 						</Field>
-						<Field>
+						<Field data-invalid={Boolean(fieldErrors.description) || undefined}>
 							<FieldLabel htmlFor="expense-description">Descrição</FieldLabel>
 							<Input
+								ref={descriptionInputRef}
 								id="expense-description"
 								variant="comfortable"
 								required
 								maxLength={200}
 								readOnly={isBusy}
-								value={description}
-								onChange={(event) => setDescription(event.target.value)}
+								aria-invalid={Boolean(fieldErrors.description) || undefined}
+								aria-describedby={
+									fieldErrors.description
+										? "expense-description-error"
+										: undefined
+								}
+								value={values.description}
+								onChange={(event) =>
+									updateField("description", event.target.value)
+								}
 							/>
+							<FieldError id="expense-description-error">
+								{fieldErrors.description}
+							</FieldError>
 						</Field>
+						<RecordedAtField
+							value={values.recordedAt}
+							onChange={(recordedAt) => updateField("recordedAt", recordedAt)}
+							error={fieldErrors.recordedAt}
+							readOnly={isBusy}
+							dateInputRef={dateInputRef}
+						/>
 						<Field>
 							<FieldLabel htmlFor="expense-category">Categoria</FieldLabel>
-							<Input
+							<CategoryInput
 								id="expense-category"
-								variant="comfortable"
-								maxLength={60}
+								value={values.category}
+								onValueChange={(category) => updateField("category", category)}
+								suggestions={categorySuggestions}
 								readOnly={isBusy}
 								aria-describedby="expense-category-help"
-								value={category}
-								onChange={(event) => setCategory(event.target.value)}
 							/>
 							<FieldDescription id="expense-category-help">
-								Opcional. Ex.: Alimentação, Transporte.
+								Opcional. Escolha uma da lista ou digite uma nova.
 							</FieldDescription>
 						</Field>
 					</FieldGroup>
@@ -224,13 +323,13 @@ export function ExpenseSheet({
 						aria-live="polite"
 						className="text-destructive flex items-start gap-2 text-sm empty:hidden"
 					>
-						{errorMessage ? (
+						{serverError ? (
 							<>
 								<RiErrorWarningLine
 									aria-hidden="true"
 									className="mt-0.5 size-4 shrink-0"
 								/>
-								<span>{errorMessage}</span>
+								<span>{serverError}</span>
 							</>
 						) : null}
 					</p>

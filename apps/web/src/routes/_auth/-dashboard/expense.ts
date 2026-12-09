@@ -46,24 +46,49 @@ export const formatFullDateTime = (isoDate: string) =>
 	fullDateTimeFormat.format(new Date(isoDate));
 
 // Amount fields accept "12,50", "12.50", "1.234,56" and "1234". Anything else
-// is rejected rather than guessed, because a wrong amount is worse than none.
-export function parseAmountToCents(rawAmount: string) {
+// returns null rather than a guess, because a wrong amount is worse than none.
+export function parseAmountToCents(rawAmount: string): number | null {
 	const trimmedAmount = rawAmount.trim().replace(/^R\$\s*/u, "");
 	const withoutThousands = /^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(trimmedAmount)
 		? trimmedAmount.replaceAll(".", "")
 		: trimmedAmount;
 	const match = /^(\d{1,7})(?:[,.](\d{1,2}))?$/.exec(withoutThousands);
-	if (!match) return 0;
+	if (!match) return null;
 	return Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
 }
 
 export const centsToAmountInput = (amountCents: number) =>
 	(amountCents / 100).toFixed(2).replace(".", ",");
 
-function localDayKey(date: Date) {
+/** "YYYY-MM-DD" in local time, the format of `<input type="date">`. */
+export function localDayKey(date: Date) {
 	const month = String(date.getMonth() + 1).padStart(2, "0");
 	const day = String(date.getDate()).padStart(2, "0");
 	return `${date.getFullYear()}-${month}-${day}`;
+}
+
+/** "HH:MM" in local time, the format of `<input type="time">`. */
+export function localTimeKey(date: Date) {
+	const hours = String(date.getHours()).padStart(2, "0");
+	const minutes = String(date.getMinutes()).padStart(2, "0");
+	return `${hours}:${minutes}`;
+}
+
+/** Reads the date and time inputs back as a local Date, or null if incomplete. */
+export function combineDateAndTime(dayKey: string, timeKey: string) {
+	const dayMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dayKey);
+	const timeMatch = /^(\d{2}):(\d{2})$/.exec(timeKey);
+	if (!dayMatch || !timeMatch) return null;
+	const [, year, month, day] = dayMatch.map(Number);
+	const [, hours, minutes] = timeMatch.map(Number);
+	const combined = new Date(year, month - 1, day, hours, minutes);
+	return combined.getDate() === day ? combined : null;
+}
+
+export function shiftDays(date: Date, dayOffset: number) {
+	const shifted = new Date(date);
+	shifted.setDate(shifted.getDate() + dayOffset);
+	return shifted;
 }
 
 function dayLabel(date: Date, today: Date) {
@@ -116,6 +141,54 @@ export function summarizeMonth(expenses: Expense[], today = new Date()) {
 	}
 	return { monthName: monthNameFormat.format(today), totalCents, expenseCount };
 }
+
+// Mirrors expenseCategories in apps/server/src/modules/expenses/gemini.ts,
+// the list the bot classifies into. Keep both in sync.
+const botCategories = [
+	"Alimentação",
+	"Mercado",
+	"Transporte",
+	"Moradia",
+	"Contas e serviços",
+	"Saúde",
+	"Educação",
+	"Lazer",
+	"Compras",
+	"Assinaturas",
+	"Outros",
+];
+
+/** The person's own categories, most used first, then the bot's unused ones. */
+export function suggestCategories(expenses: Expense[]) {
+	const usageByCategory = new Map<string, number>();
+	for (const { category } of expenses) {
+		if (category)
+			usageByCategory.set(category, (usageByCategory.get(category) ?? 0) + 1);
+	}
+	const usedCategories = [...usageByCategory]
+		.sort(
+			([firstName, firstCount], [secondName, secondCount]) =>
+				secondCount - firstCount ||
+				firstName.localeCompare(secondName, "pt-BR"),
+		)
+		.map(([category]) => category);
+	const usedComparable = new Set(usedCategories.map(comparableText));
+	return [
+		...usedCategories,
+		...botCategories.filter(
+			(category) => !usedComparable.has(comparableText(category)),
+		),
+	];
+}
+
+/** Lowercase, without accents or repeated spaces, for forgiving matches. */
+export const comparableText = (text: string) =>
+	text
+		.normalize("NFD")
+		.replace(/\p{Diacritic}/gu, "")
+		.replace(/\s+/g, " ")
+		.trim()
+		.toLocaleLowerCase("pt-BR");
 
 export function matchesSearch(expense: Expense, normalizedQuery: string) {
 	if (!normalizedQuery) return true;
