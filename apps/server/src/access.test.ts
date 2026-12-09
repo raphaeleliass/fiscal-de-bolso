@@ -87,6 +87,17 @@ test("criação e exclusão de despesas exigem sessão e origem permitida", asyn
 		});
 	assert.equal((await create()).status, 401);
 	assert.equal((await create(undefined, 12.5)).status, 400);
+	const createAt = (recordedAt: string) =>
+		app.request("/api/expenses", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ ...payload, recordedAt }),
+		});
+	const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+	assert.equal((await createAt(tomorrow)).status, 400);
+	assert.equal((await createAt("1999-12-31T23:00:00Z")).status, 400);
+	assert.equal((await createAt("ontem")).status, 400);
+	assert.equal((await createAt(new Date().toISOString())).status, 401);
 	assert.equal((await create("https://invalid.example")).status, 403);
 	assert.equal(
 		(await app.request("/api/expenses/123:456:789", { method: "DELETE" }))

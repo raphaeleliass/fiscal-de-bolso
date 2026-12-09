@@ -17,6 +17,7 @@ import {
 	updateUserStatus,
 	validateInvitation,
 } from "../modules/access/access.service";
+import { resolveCategoryForUser } from "../modules/expenses/expense.service";
 import { db } from "../services";
 
 const idParam = z.object({ id: z.uuid() });
@@ -32,10 +33,24 @@ const jsonBody = <
 ) => ({ content: { "application/json": { schema } } });
 
 const expenseId = z.object({ id: z.string().min(1).max(100) });
+// Allows a few minutes of clock drift between the browser and the server.
+const futureToleranceMs = 5 * 60 * 1000;
+const earliestRecordedAt = Date.UTC(2000, 0, 1);
+const recordedAtInput = z.iso.datetime({ offset: true }).refine(
+	(isoDate) => {
+		const timestamp = Date.parse(isoDate);
+		return (
+			timestamp >= earliestRecordedAt &&
+			timestamp <= Date.now() + futureToleranceMs
+		);
+	},
+	{ message: "A data da despesa não pode estar no futuro" },
+);
 const expenseInput = z.object({
 	description: z.string().trim().min(1).max(200),
 	category: z.string().trim().max(60),
 	amountCents: z.number().int().min(1).max(999_999_999),
+	recordedAt: recordedAtInput.optional(),
 });
 
 export function registerAccessRoutes(app: OpenAPIHono) {
@@ -80,15 +95,15 @@ export function registerAccessRoutes(app: OpenAPIHono) {
 			const { session, access } = await requireUser(c.req.raw.headers);
 			if (access.status !== "approved")
 				throw new HTTPException(403, { message: "Conta sem acesso aprovado" });
-			const { id, category, ...fields } = c.req.valid("json");
+			const { id, category, recordedAt, ...fields } = c.req.valid("json");
 			const [created] = await db
 				.insert(expense)
 				.values({
 					...fields,
 					id,
-					category: category || null,
+					category: await resolveCategoryForUser(session.user.id, category),
 					userId: session.user.id,
-					recordedAt: new Date(),
+					recordedAt: recordedAt ? new Date(recordedAt) : new Date(),
 				})
 				.onConflictDoNothing()
 				.returning();
@@ -126,10 +141,14 @@ export function registerAccessRoutes(app: OpenAPIHono) {
 			const { session, access } = await requireUser(c.req.raw.headers);
 			if (access.status !== "approved")
 				throw new HTTPException(403, { message: "Conta sem acesso aprovado" });
-			const { category, ...fields } = c.req.valid("json");
+			const { category, recordedAt, ...fields } = c.req.valid("json");
 			const [updated] = await db
 				.update(expense)
-				.set({ ...fields, category: category || null })
+				.set({
+					...fields,
+					category: await resolveCategoryForUser(session.user.id, category),
+					...(recordedAt ? { recordedAt: new Date(recordedAt) } : {}),
+				})
 				.where(
 					and(
 						eq(expense.id, c.req.valid("param").id),
