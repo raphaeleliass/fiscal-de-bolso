@@ -81,7 +81,8 @@ type SheetState = {
 	session: number;
 	isOpen: boolean;
 	expense?: Expense;
-	returnFocusTarget?: "row" | "new-button";
+	/** The row focus returns to on close; without one, Nova despesa. */
+	returnFocusRowId?: string;
 };
 
 function LedgerPage() {
@@ -188,7 +189,7 @@ function LedgerPage() {
 			session: current.session + 1,
 			isOpen: true,
 			expense,
-			returnFocusTarget: "row",
+			returnFocusRowId: expense.id,
 		}));
 	}
 
@@ -196,7 +197,6 @@ function LedgerPage() {
 		setSheet((current) => ({
 			session: current.session + 1,
 			isOpen: true,
-			returnFocusTarget: "new-button",
 		}));
 	}
 
@@ -271,18 +271,29 @@ function LedgerPage() {
 	}
 
 	function handleExpenseDeleted(deletedExpense: Expense) {
+		// Focus lands on the row that takes the deleted one's place, so the
+		// person carries on down the list where they were.
+		const rowIds = Array.from(
+			document.querySelectorAll<HTMLElement>("[data-expense-row]"),
+			(row) => row.dataset.expenseRow,
+		);
+		const deletedIndex = rowIds.indexOf(deletedExpense.id);
+		const neighborRowId =
+			deletedIndex === -1
+				? undefined
+				: (rowIds[deletedIndex + 1] ?? rowIds[deletedIndex - 1]);
 		deleteWithUndo(deletedExpense);
 		setSheet((current) => ({
 			...current,
 			isOpen: false,
-			returnFocusTarget: "new-button",
+			returnFocusRowId: neighborRowId,
 		}));
 	}
 
 	function getReturnFocusTarget() {
-		if (sheet.returnFocusTarget === "row" && sheet.expense) {
+		if (sheet.returnFocusRowId) {
 			const row = document.querySelector<HTMLElement>(
-				`[data-expense-row="${CSS.escape(sheet.expense.id)}"]`,
+				`[data-expense-row="${CSS.escape(sheet.returnFocusRowId)}"]`,
 			);
 			if (row) return row;
 		}
