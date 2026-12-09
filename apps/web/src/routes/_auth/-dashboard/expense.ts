@@ -205,19 +205,26 @@ export const isRecordedByBot = (expense: Expense) => expense.id.includes(":");
 
 /**
  * Builds the ledger search once per query. Text matches ignore accents, case
- * and repeated spaces ("cafe" finds "Café"); a query that reads as an amount
- * also finds that exact value in any format ("12.5" finds R$ 12,50).
+ * and repeated spaces ("cafe" finds "Café"). A query that reads as an amount
+ * matches amounts exactly: "12,5" or "12.50" finds R$ 12,50, and a whole
+ * number like "12" finds any amount of twelve reais, not R$ 112 or R$ 120.
  */
 export function createSearchMatcher(rawQuery: string) {
 	const comparableQuery = comparableText(rawQuery);
 	if (!comparableQuery) return () => true;
+	const matchesText = (expense: Expense) =>
+		[expense.description, expense.category ?? "Sem categoria"].some((value) =>
+			comparableText(value).includes(comparableQuery),
+		);
 	const queriedAmountCents = parseAmountToCents(rawQuery);
+	if (queriedAmountCents === null) return matchesText;
+	// "12" or "1.234", but not "12.5": a dot only separates thousands.
+	const isWholeReais = /^(R\$\s*)?(\d+|\d{1,3}(\.\d{3})+)$/u.test(
+		rawQuery.trim(),
+	);
 	return (expense: Expense) =>
-		expense.amountCents === queriedAmountCents ||
-		[
-			expense.description,
-			expense.category ?? "Sem categoria",
-			formatCurrency(expense.amountCents),
-			centsToAmountInput(expense.amountCents),
-		].some((value) => comparableText(value).includes(comparableQuery));
+		matchesText(expense) ||
+		(isWholeReais
+			? Math.floor(expense.amountCents / 100) === queriedAmountCents / 100
+			: expense.amountCents === queriedAmountCents);
 }

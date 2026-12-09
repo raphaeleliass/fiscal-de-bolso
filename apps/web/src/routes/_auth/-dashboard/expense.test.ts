@@ -111,6 +111,15 @@ test("busca sem depender de acentos, maiúsculas ou formato do valor", () => {
 	assert.ok(matches(""));
 	assert.ok(!matches("mercado"));
 	assert.ok(!matches("12,51"));
+	const largerAmount: Expense = {
+		...coffee,
+		description: "Bar",
+		amountCents: 11250,
+	};
+	assert.ok(!matches("12,5", largerAmount), "no match inside another amount");
+	assert.ok(!matches("12", largerAmount));
+	assert.ok(matches("112", largerAmount));
+	assert.ok(matches("1.234,56", { ...coffee, amountCents: 123456 }));
 });
 
 test("sugere primeiro a categoria de despesas parecidas", () => {
