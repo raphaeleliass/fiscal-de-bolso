@@ -4,11 +4,12 @@ import {
 	EmptyHeader,
 	EmptyTitle,
 } from "@fiscal-de-bolso/ui/components/empty";
+import { RiTelegram2Line } from "@remixicon/react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { LoadState } from "@/components/load-state";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { useResource } from "@/lib/api";
 import { useAccount } from "./-dashboard/account-context";
 import { CategoryBreakdown } from "./-dashboard/category-breakdown";
@@ -118,6 +119,7 @@ function LedgerPage() {
 	const categorySuggestions = suggestCategories(allExpenses);
 	const hasExpenses = allExpenses.length > 0;
 	const currentAccount = account.data;
+	const isTelegramConnected = currentAccount?.telegram?.status === "approved";
 
 	function handleMonthChange(monthOffset: number) {
 		setVisibleCount(pageSize);
@@ -260,7 +262,7 @@ function LedgerPage() {
 						<EmptyHeader>
 							<EmptyTitle>Nenhuma despesa ainda</EmptyTitle>
 							<EmptyDescription>
-								{currentAccount?.telegram?.status === "approved" ? (
+								{isTelegramConnected ? (
 									<>
 										Mande ao bot uma mensagem como{" "}
 										<code className="bg-muted text-foreground px-1.5 py-0.5 whitespace-nowrap">
@@ -273,13 +275,33 @@ function LedgerPage() {
 								)}
 							</EmptyDescription>
 						</EmptyHeader>
-						<Button
-							ref={newExpenseButtonRef}
-							size="lg"
-							onClick={handleOpenNewExpense}
-						>
-							Nova despesa
-						</Button>
+						<div className="flex w-full flex-col justify-center gap-2 sm:flex-row">
+							{/* With the bot connected, the bot is the first way in. */}
+							{isTelegramConnected && currentAccount?.telegramBotUrl && (
+								<a
+									href={currentAccount.telegramBotUrl}
+									target="_blank"
+									rel="noreferrer"
+									className={buttonVariants({ size: "lg" })}
+								>
+									<RiTelegram2Line aria-hidden="true" />
+									Abrir bot
+								</a>
+							)}
+							<Button
+								ref={newExpenseButtonRef}
+								size="lg"
+								// Connecting Telegram, or opening the bot, is the main action here.
+								variant={
+									isTelegramConnected && !currentAccount?.telegramBotUrl
+										? "default"
+										: "outline"
+								}
+								onClick={handleOpenNewExpense}
+							>
+								Nova despesa
+							</Button>
+						</div>
 					</Empty>
 				</section>
 			) : (
