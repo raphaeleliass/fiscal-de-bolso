@@ -43,6 +43,10 @@ import {
 } from "./-dashboard/month";
 import { MonthHeader } from "./-dashboard/month-header";
 import { TelegramStatusStrip } from "./-dashboard/telegram-status-strip";
+import {
+	undoWindowMs,
+	useDeferredDelete,
+} from "./-dashboard/use-deferred-delete";
 import { useLedgerShortcuts } from "./-dashboard/use-ledger-shortcuts";
 
 type LedgerSearch = {
@@ -197,11 +201,41 @@ function LedgerPage() {
 		);
 	}
 
+	function restoreExpense(expense: Expense) {
+		expenses.setData((items) =>
+			[...(items ?? []).filter(({ id }) => id !== expense.id), expense].sort(
+				(first, second) =>
+					second.recordedAt.localeCompare(first.recordedAt) ||
+					second.id.localeCompare(first.id),
+			),
+		);
+	}
+
+	const { scheduleDelete, cancelDelete } = useDeferredDelete({
+		onDeleteFailed: (expense, errorMessage) => {
+			restoreExpense(expense);
+			toast.error(`Não foi possível excluir “${expense.description}”.`, {
+				description: errorMessage,
+			});
+		},
+	});
+
 	function handleExpenseDeleted(deletedExpense: Expense) {
 		expenses.setData((items) =>
 			items?.filter(({ id }) => id !== deletedExpense.id),
 		);
-		toast.success(`“${deletedExpense.description}” foi excluída.`);
+		scheduleDelete(deletedExpense);
+		toast(`Despesa “${deletedExpense.description}” excluída.`, {
+			duration: undoWindowMs,
+			action: {
+				label: "Desfazer",
+				onClick: () => {
+					if (!cancelDelete(deletedExpense.id)) return;
+					restoreExpense(deletedExpense);
+					toast.success(`“${deletedExpense.description}” está de volta.`);
+				},
+			},
+		});
 		setSheet((current) => ({
 			...current,
 			isOpen: false,

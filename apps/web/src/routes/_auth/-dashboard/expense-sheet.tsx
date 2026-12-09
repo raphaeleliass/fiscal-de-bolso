@@ -45,12 +45,7 @@ type ExpenseSheetProps = {
 	getReturnFocusTarget: () => HTMLElement | null;
 };
 
-type SheetStatus =
-	| "editing"
-	| "saving"
-	| "confirming-delete"
-	| "deleting"
-	| "confirming-discard";
+type SheetStatus = "editing" | "saving" | "confirming-discard";
 
 type FormValues = {
 	amount: string;
@@ -136,7 +131,7 @@ export function ExpenseSheet({
 		values.description !== startingValues.description ||
 		values.category !== startingValues.category ||
 		hasRecordedAtChanged;
-	const isBusy = status === "saving" || status === "deleting";
+	const isBusy = status === "saving";
 	const previewCents = parseAmountToCents(values.amount);
 
 	function updateField<Key extends keyof FormValues>(
@@ -196,21 +191,6 @@ export function ExpenseSheet({
 		} catch (error) {
 			setServerError((error as Error).message);
 			setStatus("editing");
-		}
-	}
-
-	async function handleDelete() {
-		if (!expense || isBusy) return;
-		setStatus("deleting");
-		setServerError("");
-		try {
-			await api(`/api/expenses/${encodeURIComponent(expense.id)}`, {
-				method: "DELETE",
-			});
-			onDeleted(expense);
-		} catch (error) {
-			setServerError((error as Error).message);
-			setStatus("confirming-delete");
 		}
 	}
 
@@ -356,23 +336,6 @@ export function ExpenseSheet({
 							onConfirm={onClose}
 							onCancel={() => setStatus("editing")}
 						/>
-					) : (status === "confirming-delete" || status === "deleting") &&
-						expense ? (
-						<InlineConfirm
-							tone="destructive"
-							question={
-								<>
-									Excluir <strong>{expense.description}</strong> (
-									{formatCurrency(expense.amountCents)})? Não dá para desfazer.
-								</>
-							}
-							confirmLabel="Excluir"
-							busyLabel="Excluindo…"
-							cancelLabel="Manter"
-							isBusy={status === "deleting"}
-							onConfirm={handleDelete}
-							onCancel={() => setStatus("editing")}
-						/>
 					) : (
 						<div className="flex flex-col gap-3">
 							<div className="grid grid-cols-2 gap-3">
@@ -396,7 +359,8 @@ export function ExpenseSheet({
 									variant="ghost"
 									className="text-destructive self-start px-0 hover:bg-transparent hover:underline"
 									disabled={isBusy}
-									onClick={() => setStatus("confirming-delete")}
+									// Deleting can be undone from the toast, so it asks nothing here.
+									onClick={() => expense && onDeleted(expense)}
 								>
 									Excluir despesa
 								</Button>
