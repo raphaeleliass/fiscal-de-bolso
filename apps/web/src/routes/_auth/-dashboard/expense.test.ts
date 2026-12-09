@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
 	combineDateAndTime,
+	createSearchMatcher,
 	type Expense,
 	groupExpensesByDay,
 	parseAmountToCents,
@@ -75,4 +76,38 @@ test("sugere as categorias da pessoa por uso e depois as do bot", () => {
 	]);
 	assert.deepEqual(suggestions.slice(0, 3), ["Pets", "Mercado", "Alimentação"]);
 	assert.equal(suggestions.filter((name) => name === "Mercado").length, 1);
+});
+
+test("busca sem depender de acentos, maiúsculas ou formato do valor", () => {
+	const coffee: Expense = {
+		id: "a".repeat(32),
+		description: "Café da manhã",
+		category: "Alimentação",
+		amountCents: 1250,
+		recordedAt: "2026-12-01T11:00:00.000Z",
+	};
+	const uncategorized: Expense = {
+		...coffee,
+		category: null,
+		amountCents: 99000,
+	};
+	const matches = (query: string, expense = coffee) =>
+		createSearchMatcher(query)(expense);
+
+	assert.ok(matches("cafe"));
+	assert.ok(matches("  CAFÉ   DA "));
+	assert.ok(matches("alimentacao"));
+	assert.ok(matches("sem categoria", uncategorized));
+	assert.ok(matches("12,50"));
+	assert.ok(matches("12.5"));
+	assert.ok(matches("R$ 12,50"));
+	assert.ok(matches("12"));
+	assert.ok(
+		matches("990", uncategorized),
+		"a prefix of the amount still finds it",
+	);
+	assert.ok(matches("990,00", uncategorized));
+	assert.ok(matches(""));
+	assert.ok(!matches("mercado"));
+	assert.ok(!matches("12,51"));
 });

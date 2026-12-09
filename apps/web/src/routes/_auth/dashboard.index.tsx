@@ -13,9 +13,9 @@ import { useResource } from "@/lib/api";
 import { useAccount } from "./-dashboard/account-context";
 import { CategoryBreakdown } from "./-dashboard/category-breakdown";
 import {
+	createSearchMatcher,
 	type Expense,
 	groupExpensesByDay,
-	matchesSearch,
 	suggestCategories,
 } from "./-dashboard/expense";
 import { ExpenseLedger } from "./-dashboard/expense-ledger";
@@ -107,10 +107,9 @@ function LedgerPage() {
 	const uncategorizedCount =
 		categoryTotals.find(({ category }) => category === null)?.expenseCount ?? 0;
 
-	const normalizedQuery = searchText.trim().toLocaleLowerCase("pt-BR");
-	const isSearching = normalizedQuery !== "";
+	const isSearching = searchText.trim() !== "";
 	const listedExpenses = isSearching
-		? allExpenses.filter((expense) => matchesSearch(expense, normalizedQuery))
+		? allExpenses.filter(createSearchMatcher(searchText))
 		: monthExpenses.filter((expense) =>
 				matchesCategoryFilter(expense, search.categoria),
 			);

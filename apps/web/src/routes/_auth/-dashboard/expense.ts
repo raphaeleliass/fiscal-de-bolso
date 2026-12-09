@@ -177,12 +177,21 @@ export const comparableText = (text: string) =>
 // 32 hex characters. Until there is a source column, the id tells them apart.
 export const isRecordedByBot = (expense: Expense) => expense.id.includes(":");
 
-export function matchesSearch(expense: Expense, normalizedQuery: string) {
-	if (!normalizedQuery) return true;
-	return [
-		expense.description,
-		expense.category ?? "Sem categoria",
-		formatCurrency(expense.amountCents),
-		centsToAmountInput(expense.amountCents),
-	].some((value) => value.toLocaleLowerCase("pt-BR").includes(normalizedQuery));
+/**
+ * Builds the ledger search once per query. Text matches ignore accents, case
+ * and repeated spaces ("cafe" finds "Café"); a query that reads as an amount
+ * also finds that exact value in any format ("12.5" finds R$ 12,50).
+ */
+export function createSearchMatcher(rawQuery: string) {
+	const comparableQuery = comparableText(rawQuery);
+	if (!comparableQuery) return () => true;
+	const queriedAmountCents = parseAmountToCents(rawQuery);
+	return (expense: Expense) =>
+		expense.amountCents === queriedAmountCents ||
+		[
+			expense.description,
+			expense.category ?? "Sem categoria",
+			formatCurrency(expense.amountCents),
+			centsToAmountInput(expense.amountCents),
+		].some((value) => comparableText(value).includes(comparableQuery));
 }
