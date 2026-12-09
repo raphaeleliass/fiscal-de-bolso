@@ -30,13 +30,19 @@ export default function Header() {
 			id={landingPage ? "inicio" : undefined}
 			className="border-border border-b"
 		>
-			<div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-x-4 px-5 py-3 sm:px-8">
+			<div
+				className={`mx-auto flex w-full items-center justify-between gap-x-4 px-5 py-3 sm:px-8 ${
+					// Signed-in areas use a narrower column; the header lines up with it.
+					hasAreaNav ? "max-w-5xl" : "max-w-6xl"
+				}`}
+			>
 				<nav
 					aria-label="Navegação principal"
 					className="flex items-center gap-4"
 				>
 					<Link
-						to="/"
+						// Signed in, the brand leads home to the ledger, not the landing page.
+						to={publicPage ? "/" : "/dashboard"}
 						className="font-heading focus-visible:outline-ring inline-flex min-h-11 items-center text-sm font-medium whitespace-nowrap underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 sm:text-base"
 					>
 						Fiscal de Bolso
