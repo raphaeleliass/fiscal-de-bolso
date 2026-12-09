@@ -42,6 +42,7 @@ export function MonthHeader({
 						size="icon-lg"
 						aria-label="Mês anterior"
 						aria-keyshortcuts="ArrowLeft"
+						title="Mês anterior (←)"
 						disabled={!canGoBack}
 						onClick={() => onMonthChange(-1)}
 					>
@@ -58,6 +59,7 @@ export function MonthHeader({
 						size="icon-lg"
 						aria-label="Próximo mês"
 						aria-keyshortcuts="ArrowRight"
+						title="Próximo mês (→)"
 						disabled={isCurrentMonth}
 						onClick={() => onMonthChange(1)}
 					>
@@ -70,9 +72,11 @@ export function MonthHeader({
 						{countLabel(expenseCount, "lançamento", "lançamentos")}
 					</span>
 					{uncategorizedCount > 0 && (
-						// The separator travels with the link so a wrap never strands it.
-						<span className="inline-flex items-center gap-x-2">
-							<span aria-hidden="true">·</span>
+						// On phones the link takes its own line, with no separator to strand.
+						<span className="inline-flex items-center gap-x-2 max-sm:w-full">
+							<span aria-hidden="true" className="max-sm:hidden">
+								·
+							</span>
 							<button
 								type="button"
 								aria-pressed={isUncategorizedFiltered}
