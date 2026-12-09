@@ -11,6 +11,7 @@ import { sendEmail } from "../../email";
 import { emailTemplate } from "../../email-template";
 import { ENV } from "../../env.server";
 import { auth, db } from "../../services";
+import { maskEmail } from "./mask-email";
 
 export async function requireUser(headers: Headers) {
 	const session = await auth.api.getSession({ headers });
@@ -293,7 +294,7 @@ export async function getApprovedTelegramOwner(telegramUserId: string) {
 
 export async function validateInvitation(token: string) {
 	const [found] = await db
-		.select({ id: invitation.id })
+		.select({ email: invitation.email })
 		.from(invitation)
 		.where(
 			and(
@@ -303,5 +304,9 @@ export async function validateInvitation(token: string) {
 			),
 		)
 		.limit(1);
-	return { valid: Boolean(found) };
+	// The link already proves who it was sent to; a masked hint tells the
+	// invitee which address to use without exposing the whole e-mail.
+	return found
+		? { valid: true, emailHint: maskEmail(found.email) }
+		: { valid: false };
 }
