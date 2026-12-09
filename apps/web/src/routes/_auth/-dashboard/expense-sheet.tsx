@@ -9,6 +9,7 @@ import { Input } from "@fiscal-de-bolso/ui/components/input";
 import { RiErrorWarningLine } from "@remixicon/react";
 import { useBlocker } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
+import { InlineConfirm } from "@/components/inline-confirm";
 import { Button } from "@/components/ui/button";
 import {
 	Sheet,
@@ -44,7 +45,12 @@ type ExpenseSheetProps = {
 	getReturnFocusTarget: () => HTMLElement | null;
 };
 
-type SheetStatus = "editing" | "saving" | "confirming-delete" | "deleting";
+type SheetStatus =
+	| "editing"
+	| "saving"
+	| "confirming-delete"
+	| "deleting"
+	| "confirming-discard";
 
 type FormValues = {
 	amount: string;
@@ -143,17 +149,17 @@ export function ExpenseSheet({
 		);
 	}
 
-	const confirmDiscard = () =>
-		!hasChanges || window.confirm("Descartar as alterações desta despesa?");
-
-	useBlocker({
-		shouldBlockFn: () => isOpen && (isBusy || !confirmDiscard()),
+	// Leaving through a link or the back button asks in place, like closing.
+	const navigationBlocker = useBlocker({
+		shouldBlockFn: () => isOpen && (hasChanges || isBusy),
 		enableBeforeUnload: isOpen && (hasChanges || isBusy),
+		withResolver: true,
 	});
 
 	function handleOpenChange(nextIsOpen: boolean) {
 		if (nextIsOpen || isBusy) return;
-		if (confirmDiscard()) onClose();
+		if (hasChanges) setStatus("confirming-discard");
+		else onClose();
 	}
 
 	async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -334,10 +340,36 @@ export function ExpenseSheet({
 						) : null}
 					</p>
 
-					{status === "confirming-delete" || status === "deleting" ? (
-						<DeleteConfirmation
-							expense={expense}
-							isDeleting={status === "deleting"}
+					{navigationBlocker.status === "blocked" ? (
+						<InlineConfirm
+							question="Sair sem salvar as alterações desta despesa?"
+							confirmLabel="Descartar"
+							cancelLabel="Continuar editando"
+							onConfirm={navigationBlocker.proceed}
+							onCancel={navigationBlocker.reset}
+						/>
+					) : status === "confirming-discard" ? (
+						<InlineConfirm
+							question="Descartar as alterações desta despesa?"
+							confirmLabel="Descartar"
+							cancelLabel="Continuar editando"
+							onConfirm={onClose}
+							onCancel={() => setStatus("editing")}
+						/>
+					) : (status === "confirming-delete" || status === "deleting") &&
+						expense ? (
+						<InlineConfirm
+							tone="destructive"
+							question={
+								<>
+									Excluir <strong>{expense.description}</strong> (
+									{formatCurrency(expense.amountCents)})? Não dá para desfazer.
+								</>
+							}
+							confirmLabel="Excluir"
+							busyLabel="Excluindo…"
+							cancelLabel="Manter"
+							isBusy={status === "deleting"}
 							onConfirm={handleDelete}
 							onCancel={() => setStatus("editing")}
 						/>
@@ -374,52 +406,5 @@ export function ExpenseSheet({
 				</form>
 			</SheetContent>
 		</Sheet>
-	);
-}
-
-type DeleteConfirmationProps = {
-	expense?: Expense;
-	isDeleting: boolean;
-	onConfirm: () => void;
-	onCancel: () => void;
-};
-
-function DeleteConfirmation({
-	expense,
-	isDeleting,
-	onConfirm,
-	onCancel,
-}: DeleteConfirmationProps) {
-	if (!expense) return null;
-	return (
-		<fieldset
-			aria-labelledby="expense-delete-question"
-			className="border-destructive/40 flex flex-col gap-3 border p-4"
-		>
-			<p id="expense-delete-question" className="text-sm">
-				Excluir <strong>{expense.description}</strong> (
-				{formatCurrency(expense.amountCents)})? Não dá para desfazer.
-			</p>
-			<div className="grid grid-cols-2 gap-3">
-				<Button
-					type="button"
-					size="lg"
-					variant="destructive"
-					disabled={isDeleting}
-					onClick={onConfirm}
-				>
-					{isDeleting ? "Excluindo…" : "Excluir"}
-				</Button>
-				<Button
-					type="button"
-					size="lg"
-					variant="outline"
-					disabled={isDeleting}
-					onClick={onCancel}
-				>
-					Manter
-				</Button>
-			</div>
-		</fieldset>
 	);
 }
