@@ -1,5 +1,6 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { Input } from "@fiscal-de-bolso/ui/components/input";
+import { useState } from "react";
 import { comparableText } from "./expense";
 
 type CategoryInputProps = {
@@ -9,6 +10,9 @@ type CategoryInputProps = {
 	/** Most relevant first; the list shows them in this order. */
 	suggestions: string[];
 	readOnly?: boolean;
+	placeholder?: string;
+	/** "comfortable" in forms; "compact" inside the quick picker. */
+	size?: "comfortable" | "compact";
 	"aria-describedby"?: string;
 };
 
@@ -28,15 +32,24 @@ export function CategoryInput({
 	onValueChange,
 	suggestions,
 	readOnly,
+	placeholder,
+	size = "comfortable",
 	"aria-describedby": describedBy,
 }: CategoryInputProps) {
+	// Opening a filled field lists every category, so a wrong one can be
+	// swapped without erasing it first; typing something new starts filtering.
+	const [valueWhenOpened, setValueWhenOpened] = useState<string | null>(null);
+	const isShowingAll = valueWhenOpened !== null && value === valueWhenOpened;
 	return (
 		<Autocomplete.Root
 			items={suggestions}
 			value={value}
 			onValueChange={(nextValue) => onValueChange(nextValue)}
-			filter={matchesCategory}
-			limit={visibleSuggestionLimit}
+			onOpenChange={(isOpen) => setValueWhenOpened(isOpen ? value : null)}
+			filter={(category, query) =>
+				isShowingAll || matchesCategory(category, query)
+			}
+			limit={isShowingAll ? -1 : visibleSuggestionLimit}
 			openOnInputClick
 			autoHighlight
 			readOnly={readOnly}
@@ -44,9 +57,16 @@ export function CategoryInput({
 			<Autocomplete.Input
 				id={id}
 				aria-describedby={describedBy}
+				placeholder={placeholder}
 				maxLength={60}
 				autoComplete="off"
-				render={<Input variant="comfortable" />}
+				render={
+					size === "comfortable" ? (
+						<Input variant="comfortable" />
+					) : (
+						<Input className="h-11 text-sm sm:h-9" />
+					)
+				}
 			/>
 			<Autocomplete.Portal>
 				<Autocomplete.Positioner
