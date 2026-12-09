@@ -82,7 +82,10 @@ function initialValues(expense?: Expense): FormValues {
 	};
 }
 
-function validate(values: FormValues) {
+function validate(
+	values: FormValues,
+	{ hasRecordedAtChanged }: { hasRecordedAtChanged: boolean },
+) {
 	const errors: FieldErrors = {};
 	const amountCents = parseAmountToCents(values.amount);
 	if (amountCents === null)
@@ -98,7 +101,11 @@ function validate(values: FormValues) {
 		values.recordedAt.timeKey,
 	);
 	if (!recordedAt) errors.recordedAt = "Informe a data e o horário do gasto.";
-	else if (recordedAt.getTime() > Date.now() + futureToleranceMs)
+	// An untouched date is kept as it was, even one a clock put ahead.
+	else if (
+		hasRecordedAtChanged &&
+		recordedAt.getTime() > Date.now() + futureToleranceMs
+	)
 		errors.recordedAt = "A data não pode estar no futuro.";
 	return { errors, amountCents, recordedAt };
 }
@@ -168,7 +175,9 @@ export function ExpenseSheet({
 	async function handleSubmit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (isBusy) return;
-		const { errors, amountCents, recordedAt } = validate(values);
+		const { errors, amountCents, recordedAt } = validate(values, {
+			hasRecordedAtChanged,
+		});
 		setFieldErrors(errors);
 		if (errors.amount) return amountInputRef.current?.focus();
 		if (errors.description) return descriptionInputRef.current?.focus();
