@@ -275,7 +275,10 @@ function LedgerPage() {
 						<h1 className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">
 							Despesas
 						</h1>
-						<LoadState resource={expenses} />
+						<LoadState
+							resource={expenses}
+							errorTitle="Não foi possível carregar suas despesas."
+						/>
 					</section>
 				) : (
 					<LedgerSkeleton />
