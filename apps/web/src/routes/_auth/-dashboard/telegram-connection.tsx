@@ -174,10 +174,25 @@ export function TelegramConnection() {
 					Aguardando um administrador aprovar a conexão. Esta página se atualiza
 					quando você voltar a ela; não é preciso fazer mais nada.
 				</p>
-			) : (
+			) : status === "rejected" ? (
 				<p className="text-muted-foreground max-w-prose text-sm">
-					O link vale por 15 minutos. Abra o Telegram, toque em Iniciar e volte
-					ao painel para confirmar a conta.
+					Um administrador recusou esta conexão. Gere um novo link para tentar
+					de novo.
+				</p>
+			) : !link ? (
+				<p className="text-muted-foreground max-w-prose text-sm">
+					Crie um link, abra o Telegram e toque em Iniciar. Depois, volte aqui
+					para confirmar a conta. O link vale por 15 minutos.
+				</p>
+			) : canOpenStartLink ? (
+				<p className="text-muted-foreground max-w-prose text-sm">
+					Abra o Telegram, toque em Iniciar e volte ao painel para confirmar a
+					conta.
+				</p>
+			) : (
+				// The link was created on another device, or this tab lost it.
+				<p className="text-muted-foreground max-w-prose text-sm">
+					Abra o link no aparelho em que você o criou, ou gere outro aqui.
 				</p>
 			)}
 

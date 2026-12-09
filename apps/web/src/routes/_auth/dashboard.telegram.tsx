@@ -16,8 +16,6 @@ const pageIntroByStatus: Partial<Record<TelegramLinkStatus, string>> = {
 	awaiting_confirmation: "Falta confirmar a conta do Telegram mostrada abaixo.",
 	confirmed:
 		"Você fez sua parte. Um administrador do Fiscal de Bolso revisa cada conexão antes de liberar o bot.",
-	rejected:
-		"Esta conexão não foi aprovada. Você pode gerar um novo link e tentar de novo.",
 };
 
 function TelegramPage() {
