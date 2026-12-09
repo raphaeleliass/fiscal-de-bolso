@@ -6,6 +6,19 @@
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any" />
     <link rel="apple-touch-icon" href="/brand/icone-180.png" />
+    <script>
+      // Apply the saved theme before first paint (same key and default as the
+      // ThemeProvider in src/routes/__root.tsx), so a light-theme visitor never
+      // sees a dark flash.
+      try {
+        const savedTheme = localStorage.getItem("vite-ui-theme");
+        const theme = savedTheme === "light" ? "light" : "dark";
+        document.documentElement.classList.add(theme);
+        document.documentElement.style.colorScheme = theme;
+      } catch {
+        document.documentElement.classList.add("dark");
+      }
+    </script>
     <title>Fiscal de Bolso — despesas na conversa, organizadas na web</title>
     <meta
       name="description"

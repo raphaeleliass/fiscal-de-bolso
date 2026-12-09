@@ -58,6 +58,10 @@ function RootComponent() {
 				enableSystem={false}
 				disableTransitionOnChange
 				storageKey="vite-ui-theme"
+				// The no-flash theme script lives in index.html, the only place a
+				// client-rendered app can run one before first paint. Marking the
+				// provider's own copy as data keeps React from warning about it.
+				scriptProps={{ type: "application/json" }}
 			>
 				<SkipLink />
 				<SmoothScrollProvider enabled={pathname === "/"}>
