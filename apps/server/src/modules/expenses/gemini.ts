@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { tidyExpenseTitle } from "./expense-title";
 
 export const expenseCategories = [
 	"Alimentação",
@@ -21,7 +22,12 @@ export const voiceExpense = z.strictObject({
 	expense: z
 		.strictObject({
 			amountCents: z.number().int().min(1).max(999_999_999),
-			description: z.string().trim().min(1).max(200),
+			description: z
+				.string()
+				.trim()
+				.min(1)
+				.max(200)
+				.describe("Título curto da despesa, como num extrato: Maço de cigarro"),
 			category,
 		})
 		.nullable(),
@@ -94,19 +100,24 @@ export async function classifyExpense(key: string, description: string) {
 	).category;
 }
 
+const voiceTask = `Extraia uma única despesa em reais. Use o valor explicitamente informado, em centavos inteiros (vinte e oito e cinquenta corresponde a 2850).
+Em description, escreva um título curto, como o de um extrato bancário: de 1 a 5 palavras, só o que foi comprado ou o lugar, com a primeira letra maiúscula e sem ponto final. Não inclua o valor, a moeda, verbos nem narração em primeira pessoa ("gastei", "comprei", "paguei", "gastos com"). Use somente palavras do que foi dito. Exemplos: "gastei vinte e cinco reais num maço de cigarro" → "Maço de cigarro"; "quatro reais na conveniência do posto" → "Conveniência do posto"; "setenta e cinquenta de mercado" → "Mercado".
+Retorne expense: null quando o áudio estiver ilegível, houver múltiplas despesas, a moeda estrangeira for explícita ou faltar valor positivo inequívoco. Nunca suponha valores, datas ou itens.`;
+
 export async function extractVoiceExpense(
 	key: string,
 	audio: Buffer,
 	mimeType: string,
 ) {
+	const { expense } = await produce(key, voiceExpense, voiceTask, {
+		inlineData: { mimeType, data: audio.toString("base64") },
+	});
+	// The prompt asks for a statement title; this catches the times the model
+	// still narrates.
 	return (
-		await produce(
-			key,
-			voiceExpense,
-			"Extraia uma única despesa em reais. Use o valor explicitamente informado, em centavos inteiros (vinte e oito e cinquenta corresponde a 2850). Resuma a descrição usando somente o que foi dito. Retorne expense: null quando o áudio estiver ilegível, houver múltiplas despesas, a moeda estrangeira for explícita ou faltar valor positivo inequívoco. Nunca suponha valores, datas ou itens.",
-			{
-				inlineData: { mimeType, data: audio.toString("base64") },
-			},
-		)
-	).expense;
+		expense && {
+			...expense,
+			description: tidyExpenseTitle(expense.description),
+		}
+	);
 }
