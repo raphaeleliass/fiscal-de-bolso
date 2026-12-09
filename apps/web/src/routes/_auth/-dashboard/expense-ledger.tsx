@@ -14,7 +14,7 @@ type ExpenseLedgerProps = {
 	visibleCount: number;
 	/** Search results span months, so they get a heading per month. */
 	showMonthHeadings?: boolean;
-	categorySuggestions: string[];
+	getCategorySuggestions: (expense: Expense) => string[];
 	onOpenExpense: (expense: Expense) => void;
 	onExpenseUpdated: (updatedExpense: Expense) => void;
 };
@@ -25,7 +25,7 @@ export function ExpenseLedger({
 	days,
 	visibleCount,
 	showMonthHeadings = false,
-	categorySuggestions,
+	getCategorySuggestions,
 	onOpenExpense,
 	onExpenseUpdated,
 }: ExpenseLedgerProps) {
@@ -96,7 +96,7 @@ export function ExpenseLedger({
 								<LedgerRow
 									key={expense.id}
 									expense={expense}
-									categorySuggestions={categorySuggestions}
+									getCategorySuggestions={getCategorySuggestions}
 									onOpen={onOpenExpense}
 									onExpenseUpdated={onExpenseUpdated}
 								/>
@@ -111,7 +111,7 @@ export function ExpenseLedger({
 
 type LedgerRowProps = {
 	expense: Expense;
-	categorySuggestions: string[];
+	getCategorySuggestions: (expense: Expense) => string[];
 	onOpen: (expense: Expense) => void;
 	onExpenseUpdated: (updatedExpense: Expense) => void;
 };
@@ -121,7 +121,7 @@ type LedgerRowProps = {
 // amount column has a fixed width so long descriptions never shift values.
 function LedgerRow({
 	expense,
-	categorySuggestions,
+	getCategorySuggestions,
 	onOpen,
 	onExpenseUpdated,
 }: LedgerRowProps) {
@@ -175,7 +175,7 @@ function LedgerRow({
 					) : (
 						<QuickCategoryButton
 							expense={expense}
-							suggestions={categorySuggestions}
+							suggestions={getCategorySuggestions(expense)}
 							onCategorized={onExpenseUpdated}
 						/>
 					)}

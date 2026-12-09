@@ -13,7 +13,8 @@ type QuickCategoryButtonProps = {
 	onCategorized: (updatedExpense: Expense) => void;
 };
 
-const quickSuggestionCount = 6;
+// Few enough to scan at a glance; the field below covers everything else.
+const quickSuggestionCount = 4;
 
 /**
  * Sorting what the bot couldn't classify shouldn't need the full editor:

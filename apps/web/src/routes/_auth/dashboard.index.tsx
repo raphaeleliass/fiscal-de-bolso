@@ -10,7 +10,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { LoadState } from "@/components/load-state";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { useResource } from "@/lib/api";
+import { api, useResource } from "@/lib/api";
 import { useAccount } from "./-dashboard/account-context";
 import { CategoryBreakdown } from "./-dashboard/category-breakdown";
 import { useDeferredDelete } from "./-dashboard/deferred-delete";
@@ -19,6 +19,7 @@ import {
 	type Expense,
 	groupExpensesByDay,
 	suggestCategories,
+	suggestCategoriesFor,
 } from "./-dashboard/expense";
 import { ExpenseLedger } from "./-dashboard/expense-ledger";
 import { ExpenseSheet } from "./-dashboard/expense-sheet";
@@ -208,7 +209,36 @@ function LedgerPage() {
 		replaceExpense(updatedExpense);
 		toast.success(
 			`“${updatedExpense.description}” agora está em ${updatedExpense.category}.`,
+			{
+				// One tap saves, so one tap undoes a mis-tap.
+				action: {
+					label: "Desfazer",
+					onClick: () => void handleUndoQuickCategory(updatedExpense),
+				},
+			},
 		);
+	}
+
+	async function handleUndoQuickCategory(categorizedExpense: Expense) {
+		try {
+			const restoredExpense = await api<Expense>(
+				`/api/expenses/${encodeURIComponent(categorizedExpense.id)}`,
+				{
+					method: "PATCH",
+					// An empty category is saved as "Sem categoria".
+					body: JSON.stringify({
+						description: categorizedExpense.description,
+						category: "",
+					}),
+				},
+			);
+			replaceExpense(restoredExpense);
+		} catch (error) {
+			toast.error(
+				`Não foi possível desfazer a categoria de “${categorizedExpense.description}”.`,
+				{ description: (error as Error).message },
+			);
+		}
 	}
 
 	function handleExpenseDeleted(deletedExpense: Expense) {
@@ -380,7 +410,13 @@ function LedgerPage() {
 								days={days}
 								visibleCount={visibleCount}
 								showMonthHeadings={isSearching}
-								categorySuggestions={categorySuggestions}
+								getCategorySuggestions={(expense) =>
+									suggestCategoriesFor(
+										expense,
+										allExpenses,
+										categorySuggestions,
+									)
+								}
 								onOpenExpense={handleOpenExpense}
 								onExpenseUpdated={handleQuickCategorized}
 							/>

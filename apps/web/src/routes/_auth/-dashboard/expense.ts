@@ -164,6 +164,32 @@ export function suggestCategories(expenses: Expense[]) {
 	];
 }
 
+/**
+ * Suggestions for one uncategorized expense: first the categories already
+ * given to expenses that start with the same word ("Uber pra casa" ->
+ * Transporte, from earlier "Uber" rides), then the general list.
+ */
+export function suggestCategoriesFor(
+	expense: Expense,
+	expenses: Expense[],
+	generalSuggestions: string[],
+) {
+	const firstWord = (text: string) => comparableText(text).split(" ")[0] ?? "";
+	const leadingWord = firstWord(expense.description);
+	const similarUsage = new Map<string, number>();
+	if (leadingWord.length >= 3)
+		for (const other of expenses)
+			if (other.category && firstWord(other.description) === leadingWord)
+				similarUsage.set(
+					other.category,
+					(similarUsage.get(other.category) ?? 0) + 1,
+				);
+	const similarCategories = [...similarUsage]
+		.sort(([, firstCount], [, secondCount]) => secondCount - firstCount)
+		.map(([category]) => category);
+	return [...new Set([...similarCategories, ...generalSuggestions])];
+}
+
 /** Lowercase, without accents or repeated spaces, for forgiving matches. */
 export const comparableText = (text: string) =>
 	text

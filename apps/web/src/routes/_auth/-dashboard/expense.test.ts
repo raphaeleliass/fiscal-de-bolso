@@ -7,6 +7,7 @@ import {
 	groupExpensesByDay,
 	parseAmountToCents,
 	suggestCategories,
+	suggestCategoriesFor,
 } from "./expense";
 
 test("lê valores em formatos brasileiros e recusa o que não entende", () => {
@@ -110,4 +111,28 @@ test("busca sem depender de acentos, maiúsculas ou formato do valor", () => {
 	assert.ok(matches(""));
 	assert.ok(!matches("mercado"));
 	assert.ok(!matches("12,51"));
+});
+
+test("sugere primeiro a categoria de despesas parecidas", () => {
+	const entry = (description: string, category: string | null): Expense => ({
+		id: description,
+		description,
+		category,
+		amountCents: 100,
+		recordedAt: "2026-12-01T11:00:00.000Z",
+	});
+	const history = [
+		entry("Uber trabalho", "Transporte"),
+		entry("uber volta", "Transporte"),
+		entry("Mercado", "Alimentação"),
+	];
+	const general = ["Alimentação", "Lazer", "Transporte"];
+	assert.deepEqual(
+		suggestCategoriesFor(entry("Úber pra casa", null), history, general),
+		["Transporte", "Alimentação", "Lazer"],
+	);
+	assert.deepEqual(
+		suggestCategoriesFor(entry("Cinema", null), history, general),
+		general,
+	);
 });
