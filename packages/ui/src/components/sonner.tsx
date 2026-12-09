@@ -38,6 +38,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
 					// Sonner ships its own font and shadow; the app's font and a
 					// plain border keep toasts in the same flat world.
 					toast: "cn-toast font-sans! shadow-none!",
+					// Toasts stay neutral; only a failure is worth color.
+					error: "text-destructive! border-destructive/40!",
 					actionButton:
 						"rounded-none! h-auto! min-h-9 max-sm:min-h-11 px-3! text-xs! font-semibold! tracking-widest uppercase",
 				},

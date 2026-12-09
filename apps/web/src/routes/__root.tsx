@@ -1,5 +1,11 @@
 import { Toaster } from "@fiscal-de-bolso/ui/components/sonner";
 import {
+	RiCheckLine,
+	RiErrorWarningLine,
+	RiInformationLine,
+	RiLoader4Line,
+} from "@remixicon/react";
+import {
 	createRootRouteWithContext,
 	HeadContent,
 	Outlet,
@@ -63,7 +69,14 @@ function RootComponent() {
 					</div>
 				</SmoothScrollProvider>
 				<Toaster
-					richColors
+					// The app's own icon set, so toasts match the rest of the interface.
+					icons={{
+						success: <RiCheckLine className="size-4" />,
+						info: <RiInformationLine className="size-4" />,
+						warning: <RiErrorWarningLine className="size-4" />,
+						error: <RiErrorWarningLine className="size-4" />,
+						loading: <RiLoader4Line className="size-4 animate-spin" />,
+					}}
 					position={isBottomEdgeCovered ? "top-center" : "bottom-right"}
 					// On phones the ledger docks "Nova despesa" to the bottom edge; toasts
 					// sit above it so an undo never hides the button.
