@@ -1,6 +1,6 @@
 import { RiCheckLine, RiErrorWarningLine } from "@remixicon/react";
+import { useMutation } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ENV } from "@/env.public";
 
@@ -10,12 +10,8 @@ type RemovalLinkSearch = {
 	assinatura?: string;
 };
 
-type RemovalState =
-	| { status: "idle" }
-	| { status: "loading" }
-	| { status: "removed" }
-	| { status: "invalid-link" }
-	| { status: "error" };
+/** A bad or expired link is an answer, not a failure: it has its own message. */
+type RemovalOutcome = "removed" | "invalid-link";
 
 const requestTimeoutMs = 15_000;
 
@@ -42,17 +38,11 @@ export const Route = createFileRoute("/lista-de-espera/remover")({
 
 function ConfirmWaitlistRemoval() {
 	const { email, expira: expiresAt, assinatura: signature } = Route.useSearch();
-	const [removalState, setRemovalState] = useState<RemovalState>({
-		status: "idle",
-	});
 	const hasCompleteLink = Boolean(email && expiresAt && signature);
-
 	// Removal waits for a click: email scanners open links automatically, and a
 	// GET that deleted data would remove people who never asked.
-	async function handleConfirmRemoval() {
-		if (removalState.status === "loading") return;
-		setRemovalState({ status: "loading" });
-		try {
+	const removal = useMutation({
+		mutationFn: async (): Promise<RemovalOutcome> => {
 			const response = await fetch(
 				`${ENV.VITE_SERVER_URL}/api/waitlist/removal`,
 				{
@@ -62,22 +52,20 @@ function ConfirmWaitlistRemoval() {
 					signal: AbortSignal.timeout(requestTimeoutMs),
 				},
 			);
-			if (response.ok) setRemovalState({ status: "removed" });
-			else if (response.status === 400 || response.status === 422)
-				setRemovalState({ status: "invalid-link" });
-			else setRemovalState({ status: "error" });
-		} catch {
-			setRemovalState({ status: "error" });
-		}
-	}
+			if (response.ok) return "removed";
+			if (response.status === 400 || response.status === 422)
+				return "invalid-link";
+			throw new Error(`Removal failed with HTTP ${response.status}`);
+		},
+	});
 
 	return (
 		<main id="conteudo" className="landing py-12 sm:py-16" data-landing="">
 			<div className="flex max-w-xl flex-col items-start gap-6">
 				<h1>Remover da lista de espera</h1>
-				{!hasCompleteLink || removalState.status === "invalid-link" ? (
+				{!hasCompleteLink || removal.data === "invalid-link" ? (
 					<InvalidRemovalLink />
-				) : removalState.status === "removed" ? (
+				) : removal.data === "removed" ? (
 					<div role="status" className="flex items-start gap-3">
 						<RiCheckLine aria-hidden="true" className="mt-1 size-5 shrink-0" />
 						<p>
@@ -94,18 +82,16 @@ function ConfirmWaitlistRemoval() {
 						<Button
 							size="lg"
 							variant="destructive"
-							disabled={removalState.status === "loading"}
-							onClick={handleConfirmRemoval}
+							disabled={removal.isPending}
+							onClick={() => removal.mutate()}
 						>
-							{removalState.status === "loading"
-								? "Removendo…"
-								: "Remover meu e-mail"}
+							{removal.isPending ? "Removendo…" : "Remover meu e-mail"}
 						</Button>
 						<p
 							aria-live="polite"
 							className="text-destructive flex min-h-6 items-start gap-2"
 						>
-							{removalState.status === "error" ? (
+							{removal.isError ? (
 								<>
 									<RiErrorWarningLine
 										aria-hidden="true"

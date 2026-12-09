@@ -5,132 +5,117 @@ import {
 	FieldLabel,
 } from "@fiscal-de-bolso/ui/components/field";
 import { Input } from "@fiscal-de-bolso/ui/components/input";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { RiCheckLine, RiErrorWarningLine } from "@remixicon/react";
+import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
 import { requestWaitlist } from "@/components/landing-waitlist-request";
 import { Button } from "@/components/ui/button";
 import { ENV } from "@/env.public";
-
-type WaitlistState =
-	| { status: "idle" }
-	| { status: "loading" }
-	| { status: "error"; message: string; isInvalidEmail: boolean }
-	| { status: "joined"; email: string };
+import { emailField } from "@/lib/form-schemas";
 
 const incompleteEmailMessage =
 	"Confira se o e-mail está completo, como voce@exemplo.com.";
 
+const waitlistSchema = z.object({
+	email: emailField({ invalidMessage: incompleteEmailMessage }),
+});
+
+type WaitlistValues = z.infer<typeof waitlistSchema>;
+
+/** A failed sign-up, with whether the e-mail itself is what to fix. */
+class WaitlistError extends Error {
+	constructor(
+		message: string,
+		readonly isInvalidEmail = false,
+	) {
+		super(message);
+	}
+}
+
 function describeFailedResponse(responseStatus: number) {
-	if (responseStatus === 400 || responseStatus === 422) {
-		return { message: incompleteEmailMessage, isInvalidEmail: true };
+	if (responseStatus === 400 || responseStatus === 422)
+		return new WaitlistError(incompleteEmailMessage, true);
+	if (responseStatus === 429)
+		return new WaitlistError(
+			"Muitas tentativas de inscrição. Aguarde alguns minutos e tente novamente.",
+		);
+	return new WaitlistError(
+		"Não foi possível concluir a inscrição agora. Seu e-mail continua no campo; tente novamente mais tarde.",
+	);
+}
+
+async function joinWaitlist(email: string) {
+	let response: Response;
+	try {
+		response = await requestWaitlist(
+			`${ENV.VITE_SERVER_URL}/api/waitlist`,
+			email,
+		);
+	} catch (error) {
+		throw new WaitlistError(
+			error instanceof DOMException && error.name === "TimeoutError"
+				? "A resposta demorou mais que o esperado. Sua inscrição não foi confirmada. Tente novamente."
+				: "Não foi possível confirmar sua inscrição. Confira sua conexão e tente novamente.",
+		);
 	}
-	if (responseStatus === 429) {
-		return {
-			message:
-				"Muitas tentativas de inscrição. Aguarde alguns minutos e tente novamente.",
-			isInvalidEmail: false,
-		};
-	}
-	return {
-		message:
-			"Não foi possível concluir a inscrição agora. Seu e-mail continua no campo; tente novamente mais tarde.",
-		isInvalidEmail: false,
-	};
+	if (!response.ok) throw describeFailedResponse(response.status);
+	return email;
 }
 
 export function LandingWaitlistForm() {
-	const [email, setEmail] = useState("");
-	const [waitlistState, setWaitlistState] = useState<WaitlistState>({
-		status: "idle",
+	// noValidate on the form keeps the browser's own bubble (in its language
+	// and style) from covering these messages; Zod checks the e-mail instead.
+	const form = useForm<WaitlistValues>({
+		resolver: zodResolver(waitlistSchema),
+		defaultValues: { email: "" },
 	});
-
-	async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-		event.preventDefault();
-		if (waitlistState.status === "loading") return;
-		// The form uses noValidate so the browser bubble (in the browser's own
-		// language and style) doesn't appear on top of this message.
-		const emailInput = event.currentTarget.elements.namedItem("email");
-		if (emailInput instanceof HTMLInputElement && !emailInput.validity.valid) {
-			setWaitlistState({
-				status: "error",
-				message: emailInput.validity.valueMissing
-					? "Informe seu e-mail."
-					: incompleteEmailMessage,
-				isInvalidEmail: true,
-			});
-			emailInput.focus();
-			return;
-		}
-		setWaitlistState({ status: "loading" });
-		try {
-			const response = await requestWaitlist(
-				`${ENV.VITE_SERVER_URL}/api/waitlist`,
-				email,
-			);
-			if (!response.ok) {
-				setWaitlistState({
-					status: "error",
-					...describeFailedResponse(response.status),
-				});
-				return;
-			}
-			setWaitlistState({ status: "joined", email: email.trim() });
-		} catch (error) {
-			setWaitlistState({
-				status: "error",
-				message:
-					error instanceof DOMException && error.name === "TimeoutError"
-						? "A resposta demorou mais que o esperado. Sua inscrição não foi confirmada. Tente novamente."
-						: "Não foi possível confirmar sua inscrição. Confira sua conexão e tente novamente.",
-				isInvalidEmail: false,
-			});
-		}
-	}
+	const waitlist = useMutation<string, WaitlistError, string>({
+		mutationFn: joinWaitlist,
+	});
+	const fieldError = form.formState.errors.email?.message;
+	const errorMessage = fieldError ?? waitlist.error?.message ?? "";
+	const isInvalidEmail =
+		Boolean(fieldError) || Boolean(waitlist.error?.isInvalidEmail);
 
 	function handleUseAnotherEmail() {
-		setEmail("");
-		setWaitlistState({ status: "idle" });
+		form.reset();
+		waitlist.reset();
 	}
 
-	if (waitlistState.status === "joined") {
+	if (waitlist.isSuccess) {
 		return (
 			<WaitlistConfirmation
-				email={waitlistState.email}
+				email={waitlist.data}
 				onUseAnotherEmail={handleUseAnotherEmail}
 			/>
 		);
 	}
 
-	const isLoading = waitlistState.status === "loading";
-	const errorMessage =
-		waitlistState.status === "error" ? waitlistState.message : "";
-	const isInvalidEmail =
-		waitlistState.status === "error" && waitlistState.isInvalidEmail;
-
 	return (
-		<form onSubmit={handleSubmit} noValidate>
+		<form
+			onSubmit={form.handleSubmit(({ email }) => waitlist.mutate(email))}
+			noValidate
+		>
 			<FieldGroup>
 				<Field>
 					<FieldLabel htmlFor="waitlist-email">Seu e-mail</FieldLabel>
 					<Input
+						{...form.register("email", {
+							// Editing the e-mail clears the last server answer.
+							onChange: () => waitlist.reset(),
+						})}
 						id="waitlist-email"
 						type="email"
-						name="email"
 						variant="comfortable"
 						autoComplete="email"
-						required
 						maxLength={254}
-						value={email}
-						readOnly={isLoading}
+						readOnly={waitlist.isPending}
 						aria-describedby="waitlist-feedback waitlist-help"
 						aria-invalid={isInvalidEmail || undefined}
-						onChange={(event) => {
-							setEmail(event.target.value);
-							if (waitlistState.status === "error") {
-								setWaitlistState({ status: "idle" });
-							}
-						}}
 						placeholder="voce@exemplo.com"
 					/>
 					<p
@@ -157,8 +142,8 @@ export function LandingWaitlistForm() {
 					</FieldDescription>
 				</Field>
 				<Field>
-					<Button type="submit" size="lg" disabled={isLoading}>
-						{isLoading ? "Enviando…" : "Entrar na lista de espera"}
+					<Button type="submit" size="lg" disabled={waitlist.isPending}>
+						{waitlist.isPending ? "Enviando…" : "Entrar na lista de espera"}
 					</Button>
 				</Field>
 			</FieldGroup>
