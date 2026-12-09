@@ -220,8 +220,49 @@ function LedgerPage() {
 			]);
 		else replaceExpense(savedExpense);
 		if (wasNew) setSearchText("");
-		toast.success(wasNew ? "Despesa adicionada." : "Despesa atualizada.");
+		const expenseBeforeEdit = sheet.expense;
+		if (wasNew || !expenseBeforeEdit) toast.success("Despesa adicionada.");
+		else
+			toast.success("Despesa atualizada.", {
+				// A change made by mistake in the editor is as easy to take back
+				// as one made in the quick picker.
+				action: {
+					label: "Desfazer",
+					onClick: () => void handleUndoEdit(expenseBeforeEdit, savedExpense),
+				},
+			});
 		handleSheetClose();
+	}
+
+	async function handleUndoEdit(
+		expenseBeforeEdit: Expense,
+		savedExpense: Expense,
+	) {
+		try {
+			const restoredExpense = await api<Expense>(
+				`/api/expenses/${encodeURIComponent(expenseBeforeEdit.id)}`,
+				{
+					method: "PATCH",
+					body: JSON.stringify({
+						description: expenseBeforeEdit.description,
+						category: expenseBeforeEdit.category ?? "",
+						amountCents: expenseBeforeEdit.amountCents,
+						// Sent only when the edit moved it, so an untouched date
+						// never meets the server's date checks.
+						...(savedExpense.recordedAt !== expenseBeforeEdit.recordedAt
+							? { recordedAt: expenseBeforeEdit.recordedAt }
+							: {}),
+					}),
+				},
+			);
+			replaceExpense(restoredExpense);
+			toast(`“${restoredExpense.description}” voltou ao que era.`);
+		} catch (error) {
+			toast.error(
+				`Não foi possível desfazer a edição de “${expenseBeforeEdit.description}”.`,
+				{ description: (error as Error).message },
+			);
+		}
 	}
 
 	function handleQuickCategorized(
