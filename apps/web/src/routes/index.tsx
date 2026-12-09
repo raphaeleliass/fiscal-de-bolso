@@ -62,7 +62,7 @@ const telegramReasons = [
 function HomeComponent() {
 	const motionScope = useLandingMotion();
 	return (
-		<main ref={motionScope} className="landing">
+		<main id="conteudo" ref={motionScope} className="landing">
 			<section className="landing-hero" aria-labelledby="hero-title">
 				<div className="landing-intro">
 					<h1 id="hero-title">

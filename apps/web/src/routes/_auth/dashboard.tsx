@@ -43,7 +43,10 @@ function DashboardLayout() {
 	}, [isWaitingOnSomeone, reloadAccount]);
 
 	return (
-		<main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-5 py-5 sm:gap-8 sm:px-8 sm:py-8">
+		<main
+			id="conteudo"
+			className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-5 py-5 sm:gap-8 sm:px-8 sm:py-8"
+		>
 			{currentAccount?.access.status === "approved" ? (
 				<AccountProvider value={account}>
 					<AreaNav

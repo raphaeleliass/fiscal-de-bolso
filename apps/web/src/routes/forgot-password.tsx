@@ -36,7 +36,11 @@ function ForgotPassword() {
 	}
 
 	return (
-		<main ref={motionScope} className="mx-auto mt-10 w-full max-w-md p-6">
+		<main
+			id="conteudo"
+			ref={motionScope}
+			className="mx-auto mt-10 w-full max-w-md p-6"
+		>
 			<h1 className="mb-6 text-3xl font-bold">Redefinir senha</h1>
 			{sent ? (
 				<p>

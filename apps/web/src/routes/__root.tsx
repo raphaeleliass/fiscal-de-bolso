@@ -8,6 +8,7 @@ import {
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 
 import Header from "@/components/header";
+import { SkipLink } from "@/components/skip-link";
 import SmoothScrollProvider from "@/components/smooth-scroll-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 
@@ -49,6 +50,7 @@ function RootComponent() {
 				disableTransitionOnChange
 				storageKey="vite-ui-theme"
 			>
+				<SkipLink />
 				<SmoothScrollProvider enabled={pathname === "/"}>
 					<div
 						data-landing={pathname === "/" ? "" : undefined}

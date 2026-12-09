@@ -72,7 +72,7 @@ function ConfirmWaitlistRemoval() {
 	}
 
 	return (
-		<main className="landing py-12 sm:py-16" data-landing="">
+		<main id="conteudo" className="landing py-12 sm:py-16" data-landing="">
 			<div className="flex max-w-xl flex-col items-start gap-6">
 				<h1>Remover da lista de espera</h1>
 				{!hasCompleteLink || removalState.status === "invalid-link" ? (

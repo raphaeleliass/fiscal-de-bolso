@@ -10,7 +10,7 @@ export const Route = createFileRoute("/privacidade")({
 
 function PrivacyNotice() {
 	return (
-		<main className="landing py-12 sm:py-16" data-landing="">
+		<main id="conteudo" className="landing py-12 sm:py-16" data-landing="">
 			<article className="flex max-w-2xl flex-col gap-10">
 				<header className="flex flex-col gap-4">
 					<h1>Privacidade da lista de espera</h1>

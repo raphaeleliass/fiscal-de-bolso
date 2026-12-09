@@ -88,7 +88,7 @@ function RouteComponent() {
 function AuthPage({ children }: { children: React.ReactNode }) {
 	const motionScope = usePublicRouteMotion();
 	return (
-		<main ref={motionScope} className="min-h-0 overflow-y-auto">
+		<main id="conteudo" ref={motionScope} className="min-h-0 overflow-y-auto">
 			<div className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center gap-6 px-5 py-8 sm:py-12">
 				{children}
 				<p className="text-muted-foreground text-center text-xs leading-relaxed">
