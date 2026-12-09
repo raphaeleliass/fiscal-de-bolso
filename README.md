@@ -20,11 +20,11 @@ para `VITE_SERVER_URL` pelo proxy do Vite; mantenha esse valor como
 somente nesse ambiente quando `BETTER_AUTH_URL` também usa HTTP; produção
 continua exigindo cookies seguros.
 
-Para testar o Telegram em dev, mantenha `BETTER_AUTH_URL=http://localhost:3000`
-e abra um túnel HTTPS para o webhook do backend local. Registre o domínio do
-túnel com `pnpm --filter server telegram:webhook https://seu-tunel.example`
-usando as variáveis locais do bot. Mantenha o túnel ativo durante o teste e
-registre o novo endereço se a URL mudar.
+Para rodar o backend em dev, instale e autentique o ngrok e mantenha
+`BETTER_AUTH_URL=http://localhost:3000`. O `pnpm dev` abre um túnel HTTPS e
+registra a URL no Telegram usando o token e o segredo do bot configurados
+em `apps/server/.env`. Use um bot de desenvolvimento, pois esse registro
+substitui o webhook anterior do mesmo bot. Ao encerrar o comando, o túnel fecha.
 
 Documentação da API: `http://localhost:3000/reference` (Scalar) e `http://localhost:3000/openapi.json` (OpenAPI). As rotas geradas pelo Better Auth não entram automaticamente nessa especificação.
 
