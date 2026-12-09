@@ -66,6 +66,10 @@ type LedgerSearch = {
 };
 
 export const Route = createFileRoute("/_auth/dashboard/")({
+	// See the dashboard layout: warms the cache without blocking.
+	loader: ({ context }) => {
+		void context.queryClient.prefetchQuery(expensesQueryOptions);
+	},
 	component: LedgerPage,
 	validateSearch: (search: Record<string, unknown>): LedgerSearch => ({
 		mes: isMonthKey(search.mes) ? search.mes : undefined,

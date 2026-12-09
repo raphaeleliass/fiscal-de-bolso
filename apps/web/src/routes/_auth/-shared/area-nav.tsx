@@ -1,3 +1,4 @@
+import { Skeleton } from "@fiscal-de-bolso/ui/components/skeleton";
 import { RiCheckLine } from "@remixicon/react";
 import { Link } from "@tanstack/react-router";
 
@@ -34,5 +35,19 @@ export function AreaNav({ isAdmin, isTelegramConnected }: AreaNavProps) {
 				</Link>
 			)}
 		</nav>
+	);
+}
+
+/** Holds the nav's place, at its height, until the account says which areas
+ * this person has. */
+export function AreaNavSkeleton() {
+	return (
+		<div
+			aria-hidden="true"
+			className="border-border flex min-h-11 items-center gap-x-6 border-b"
+		>
+			<Skeleton className="h-4 w-16" />
+			<Skeleton className="h-4 w-16" />
+		</div>
 	);
 }

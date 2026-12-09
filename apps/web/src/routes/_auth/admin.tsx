@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { LoadState } from "@/components/load-state";
 import { buttonVariants } from "@/components/ui/button";
 import { isApprovedAdmin } from "@/lib/account";
-import { useAccountQuery } from "@/lib/account-query";
+import { accountQueryOptions, useAccountQuery } from "@/lib/account-query";
 import { useStatusNotice } from "@/lib/status-notice";
 import {
 	membersQueryOptions,
@@ -12,14 +12,24 @@ import {
 	waitlistQueryOptions,
 } from "./-admin/admin-queries";
 import { AdminSection } from "./-admin/admin-section";
+import { AdminSkeleton } from "./-admin/admin-skeleton";
 import { InviteForm, type InvitePrefill } from "./-admin/invite-form";
 import { MemberRequests } from "./-admin/member-requests";
 import { TelegramLinkRequests } from "./-admin/telegram-link-requests";
 import { WaitlistEntries } from "./-admin/waitlist-entries";
-import { AreaNav } from "./-shared/area-nav";
+import { AreaNav, AreaNavSkeleton } from "./-shared/area-nav";
 
 export const Route = createFileRoute("/_auth/admin")({
 	component: AdminPage,
+	// Warms every list on hover without blocking the navigation; the page
+	// shows its skeleton until they land, then reads from the cache.
+	loader: ({ context }) => {
+		const { queryClient } = context;
+		void queryClient.prefetchQuery(accountQueryOptions);
+		void queryClient.prefetchQuery(membersQueryOptions);
+		void queryClient.prefetchQuery(telegramLinksQueryOptions);
+		void queryClient.prefetchQuery(waitlistQueryOptions);
+	},
 	head: () => ({ meta: [{ title: "Administração — Fiscal de Bolso" }] }),
 });
 
@@ -32,7 +42,14 @@ function AdminPage() {
 			className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-5 py-5 sm:gap-8 sm:px-8 sm:py-8"
 		>
 			{account.data === undefined ? (
-				<LoadState query={account} skeletonRows={3} />
+				account.error ? (
+					<LoadState query={account} />
+				) : (
+					<>
+						<AreaNavSkeleton />
+						<AdminSkeleton />
+					</>
+				)
 			) : isApprovedAdmin(account.data) ? (
 				<>
 					<AreaNav

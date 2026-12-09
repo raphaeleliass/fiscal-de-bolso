@@ -1,10 +1,17 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import {
+	createFileRoute,
+	Outlet,
+	redirect,
+	useMatchRoute,
+} from "@tanstack/react-router";
 import { LoadState } from "@/components/load-state";
 import { Button } from "@/components/ui/button";
 import { isApprovedAdmin } from "@/lib/account";
-import { useAccountQuery } from "@/lib/account-query";
+import { accountQueryOptions, useAccountQuery } from "@/lib/account-query";
 import { DeferredDeleteProvider } from "./-dashboard/deferred-delete";
-import { AreaNav } from "./-shared/area-nav";
+import { LedgerSkeleton } from "./-dashboard/ledger-skeleton";
+import { TelegramSkeleton } from "./-dashboard/telegram-skeleton";
+import { AreaNav, AreaNavSkeleton } from "./-shared/area-nav";
 
 export const Route = createFileRoute("/_auth/dashboard")({
 	component: DashboardLayout,
@@ -12,6 +19,12 @@ export const Route = createFileRoute("/_auth/dashboard")({
 	beforeLoad: ({ search }) => {
 		if ((search as Record<string, unknown>).area === "admin")
 			throw redirect({ to: "/admin", replace: true });
+	},
+	// Starts the request on hover (the router preloads on intent) without
+	// holding the navigation: the page shows its skeleton until it lands,
+	// and from the cache on every visit after.
+	loader: ({ context }) => {
+		void context.queryClient.prefetchQuery(accountQueryOptions);
 	},
 });
 
@@ -21,13 +34,24 @@ function DashboardLayout() {
 	const account = useAccountQuery();
 	const currentAccount = account.data;
 	const telegramStatus = currentAccount?.telegram?.status;
+	const matchRoute = useMatchRoute();
+	const isFirstLoad = currentAccount === undefined && !account.error;
 
 	return (
 		<main
 			id="conteudo"
 			className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-5 py-5 sm:gap-8 sm:px-8 sm:py-8"
 		>
-			{currentAccount?.access.status === "approved" ? (
+			{isFirstLoad ? (
+				<>
+					<AreaNavSkeleton />
+					{matchRoute({ to: "/dashboard/telegram" }) ? (
+						<TelegramSkeleton />
+					) : (
+						<LedgerSkeleton />
+					)}
+				</>
+			) : currentAccount?.access.status === "approved" ? (
 				<DeferredDeleteProvider>
 					<AreaNav
 						isAdmin={isApprovedAdmin(currentAccount)}
