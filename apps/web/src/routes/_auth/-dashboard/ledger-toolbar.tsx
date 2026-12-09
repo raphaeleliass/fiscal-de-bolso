@@ -1,6 +1,6 @@
 import { Input } from "@fiscal-de-bolso/ui/components/input";
 import { RiAddLine, RiCloseLine, RiSearchLine } from "@remixicon/react";
-import type { Ref, RefObject } from "react";
+import { type Ref, type RefObject, useLayoutEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { useMediaQuery } from "./use-media-query";
 
@@ -25,8 +25,36 @@ export function LedgerToolbar({
 	// solid style; next to the search on wider screens it stays quiet.
 	const isWideScreen = useMediaQuery("(min-width: 640px)");
 
+	// Starting or ending a search swaps the month summary above the field for
+	// a shorter header. The page scrolls by the same amount, so the field
+	// stays where the person is typing instead of jumping up the screen.
+	const isSearching = searchText.trim() !== "";
+	const fieldTopBeforeChange = useRef<number | null>(null);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: runs when the content above the field changes
+	useLayoutEffect(() => {
+		const fieldTopBefore = fieldTopBeforeChange.current;
+		const field = searchInputRef.current;
+		fieldTopBeforeChange.current = null;
+		if (fieldTopBefore === null || !field) return;
+		const fieldMovement = field.getBoundingClientRect().top - fieldTopBefore;
+		if (fieldMovement !== 0) window.scrollBy(0, fieldMovement);
+	}, [isSearching]);
+
+	function changeSearchText(nextSearchText: string) {
+		const field = searchInputRef.current;
+		if (field) fieldTopBeforeChange.current = field.getBoundingClientRect().top;
+		onSearchTextChange(nextSearchText);
+	}
+
+	// On phones the keyboard covers half the screen; bring the field and the
+	// results under it to the top as soon as it is touched.
+	function handleSearchFocus() {
+		if (isWideScreen) return;
+		searchInputRef.current?.scrollIntoView({ block: "start" });
+	}
+
 	function handleSearchClear() {
-		onSearchTextChange("");
+		changeSearchText("");
 		// Keep the person in the field so they can type the next search.
 		searchInputRef.current?.focus();
 	}
@@ -50,9 +78,10 @@ export function LedgerToolbar({
 					aria-keyshortcuts="/"
 					// The browser's own clear control is replaced by the button below,
 					// which matches the field and has a proper touch target.
-					className="pr-11 pl-9 [&::-webkit-search-cancel-button]:appearance-none"
+					className="scroll-mt-4 pr-11 pl-9 [&::-webkit-search-cancel-button]:appearance-none"
 					value={searchText}
-					onChange={(event) => onSearchTextChange(event.target.value)}
+					onFocus={handleSearchFocus}
+					onChange={(event) => changeSearchText(event.target.value)}
 				/>
 				{searchText ? (
 					<Button

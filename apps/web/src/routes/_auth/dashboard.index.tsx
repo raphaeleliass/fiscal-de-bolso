@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { LoadState } from "@/components/load-state";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { api, useResource } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { useAccount } from "./-dashboard/account-context";
 import { CategoryBreakdown } from "./-dashboard/category-breakdown";
 import { useDeferredDelete } from "./-dashboard/deferred-delete";
@@ -104,8 +105,10 @@ function LedgerPage() {
 				...current,
 				busca: nextSearchText.trim() ? nextSearchText : undefined,
 			}),
-			// One history entry per search, not one per keystroke.
+			// One history entry per search, not one per keystroke, and the page
+			// stays where the person is typing.
 			replace: true,
+			resetScroll: false,
 		});
 	}
 	const searchInputRef = useRef<HTMLInputElement>(null);
@@ -403,7 +406,15 @@ function LedgerPage() {
 						/>
 					)}
 
-					<section aria-label="Lançamentos" className="flex flex-col gap-4">
+					<section
+						aria-label="Lançamentos"
+						className={cn(
+							"flex flex-col gap-4",
+							// The phone search scrolls its field to the top; a few results
+							// must still leave room for it to stay there.
+							isSearching && "max-sm:min-h-svh",
+						)}
+					>
 						{toolbar}
 
 						{isSearching ? (
