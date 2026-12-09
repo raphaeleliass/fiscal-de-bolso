@@ -15,8 +15,12 @@ type ExpenseLedgerProps = {
 	/** Search results span months, so they get a heading per month. */
 	showMonthHeadings?: boolean;
 	getCategorySuggestions: (expense: Expense) => string[];
+	allCategories: string[];
 	onOpenExpense: (expense: Expense) => void;
-	onExpenseUpdated: (updatedExpense: Expense) => void;
+	onExpenseUpdated: (
+		updatedExpense: Expense,
+		previousCategory: string | null,
+	) => void;
 };
 
 const dayMonthKey = (day: ExpenseDay) => day.dayKey.slice(0, 7);
@@ -26,6 +30,7 @@ export function ExpenseLedger({
 	visibleCount,
 	showMonthHeadings = false,
 	getCategorySuggestions,
+	allCategories,
 	onOpenExpense,
 	onExpenseUpdated,
 }: ExpenseLedgerProps) {
@@ -95,6 +100,7 @@ export function ExpenseLedger({
 									key={expense.id}
 									expense={expense}
 									getCategorySuggestions={getCategorySuggestions}
+									allCategories={allCategories}
 									onOpen={onOpenExpense}
 									onExpenseUpdated={onExpenseUpdated}
 								/>
@@ -110,8 +116,12 @@ export function ExpenseLedger({
 type LedgerRowProps = {
 	expense: Expense;
 	getCategorySuggestions: (expense: Expense) => string[];
+	allCategories: string[];
 	onOpen: (expense: Expense) => void;
-	onExpenseUpdated: (updatedExpense: Expense) => void;
+	onExpenseUpdated: (
+		updatedExpense: Expense,
+		previousCategory: string | null,
+	) => void;
 };
 
 // The whole line opens the editor through a button stretched under the
@@ -120,6 +130,7 @@ type LedgerRowProps = {
 function LedgerRow({
 	expense,
 	getCategorySuggestions,
+	allCategories,
 	onOpen,
 	onExpenseUpdated,
 }: LedgerRowProps) {
@@ -166,17 +177,12 @@ function LedgerRow({
 					·
 				</span>
 				<span className="flex min-w-0 sm:col-start-3 sm:row-start-1">
-					{expense.category ? (
-						<span aria-hidden="true" className="pointer-events-none relative">
-							{expense.category}
-						</span>
-					) : (
-						<QuickCategoryButton
-							expense={expense}
-							suggestions={getCategorySuggestions(expense)}
-							onCategorized={onExpenseUpdated}
-						/>
-					)}
+					<QuickCategoryButton
+						expense={expense}
+						suggestions={getCategorySuggestions(expense)}
+						allCategories={allCategories}
+						onCategorized={onExpenseUpdated}
+					/>
 				</span>
 			</span>
 		</li>

@@ -221,7 +221,10 @@ function LedgerPage() {
 		handleSheetClose();
 	}
 
-	function handleQuickCategorized(updatedExpense: Expense) {
+	function handleQuickCategorized(
+		updatedExpense: Expense,
+		previousCategory: string | null,
+	) {
 		replaceExpense(updatedExpense);
 		toast.success(
 			`“${updatedExpense.description}” agora está em ${updatedExpense.category}.`,
@@ -229,13 +232,17 @@ function LedgerPage() {
 				// One tap saves, so one tap undoes a mis-tap.
 				action: {
 					label: "Desfazer",
-					onClick: () => void handleUndoQuickCategory(updatedExpense),
+					onClick: () =>
+						void handleUndoQuickCategory(updatedExpense, previousCategory),
 				},
 			},
 		);
 	}
 
-	async function handleUndoQuickCategory(categorizedExpense: Expense) {
+	async function handleUndoQuickCategory(
+		categorizedExpense: Expense,
+		previousCategory: string | null,
+	) {
 		try {
 			const restoredExpense = await api<Expense>(
 				`/api/expenses/${encodeURIComponent(categorizedExpense.id)}`,
@@ -244,11 +251,14 @@ function LedgerPage() {
 					// An empty category is saved as "Sem categoria".
 					body: JSON.stringify({
 						description: categorizedExpense.description,
-						category: "",
+						category: previousCategory ?? "",
 					}),
 				},
 			);
 			replaceExpense(restoredExpense);
+			toast(
+				`“${categorizedExpense.description}” voltou para ${previousCategory ?? uncategorizedLabel}.`,
+			);
 		} catch (error) {
 			toast.error(
 				`Não foi possível desfazer a categoria de “${categorizedExpense.description}”.`,
@@ -453,6 +463,7 @@ function LedgerPage() {
 								days={days}
 								visibleCount={visibleCount}
 								showMonthHeadings={isSearching}
+								allCategories={categorySuggestions}
 								getCategorySuggestions={(expense) =>
 									suggestCategoriesFor(
 										expense,
