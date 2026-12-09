@@ -116,16 +116,26 @@ function LedgerPage() {
 	const currentAccount = account.data;
 
 	function handleMonthChange(monthOffset: number) {
-		const nextMonthKey = shiftMonth(monthKey, monthOffset);
-		if (nextMonthKey > currentMonthKey) return;
-		if (earliestMonthKey === undefined || nextMonthKey < earliestMonthKey)
-			return;
 		setVisibleCount(pageSize);
 		void navigate({
-			search: (current) => ({
-				...current,
-				mes: nextMonthKey === currentMonthKey ? undefined : nextMonthKey,
-			}),
+			// Read the month from the URL being updated, not from this render,
+			// so quick repeated key presses each move one month.
+			search: (current) => {
+				const fromMonthKey =
+					current.mes && current.mes < currentMonthKey
+						? current.mes
+						: currentMonthKey;
+				const nextMonthKey = shiftMonth(fromMonthKey, monthOffset);
+				const isOutOfRange =
+					nextMonthKey > currentMonthKey ||
+					earliestMonthKey === undefined ||
+					nextMonthKey < earliestMonthKey;
+				if (isOutOfRange) return current;
+				return {
+					...current,
+					mes: nextMonthKey === currentMonthKey ? undefined : nextMonthKey,
+				};
+			},
 		});
 	}
 
