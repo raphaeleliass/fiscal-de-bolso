@@ -1,7 +1,12 @@
-import { Popover } from "@base-ui/react/popover";
 import { RiCheckLine, RiErrorWarningLine } from "@remixicon/react";
 import { type FormEvent, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import {
+	Popover,
+	PopoverContent,
+	PopoverTitle,
+	PopoverTrigger,
+} from "@/components/ui/popover";
 import { api } from "@/lib/api";
 import { CategoryInput } from "./category-input";
 import type { Expense } from "./expense";
@@ -100,7 +105,7 @@ export function QuickCategoryButton({
 	}
 
 	return (
-		<Popover.Root
+		<Popover
 			open={isOpen}
 			onOpenChange={(nextIsOpen) => {
 				setIsOpen(nextIsOpen);
@@ -112,7 +117,7 @@ export function QuickCategoryButton({
 			}}
 		>
 			{/* The pseudo-element widens the touch target without making the row taller. */}
-			<Popover.Trigger
+			<PopoverTrigger
 				ref={triggerRef}
 				data-category-trigger=""
 				aria-label={
@@ -127,84 +132,74 @@ export function QuickCategoryButton({
 				}`}
 			>
 				{currentCategory ?? uncategorizedLabel}
-			</Popover.Trigger>
-			<Popover.Portal>
-				<Popover.Positioner
-					className="isolate z-50 outline-none"
-					sideOffset={4}
-					align="start"
-					collisionPadding={12}
-				>
-					<Popover.Popup
-						// After a save, focus is placed by restoreFocusAfterSave.
-						finalFocus={() => !hasJustSaved.current}
-						className="bg-popover text-popover-foreground ring-foreground/10 flex w-72 max-w-[calc(100vw-1.5rem)] flex-col gap-3 rounded-none p-3 shadow-md ring-1 transition-opacity duration-100 outline-none data-ending-style:opacity-0 data-starting-style:opacity-0"
-					>
-						<Popover.Title className="text-sm font-semibold">
-							Categoria de “{expense.description}”
-						</Popover.Title>
-						<div className="flex flex-wrap gap-2">
-							{chips.map((category) => {
-								const isCurrent = category === currentCategory;
-								return (
-									<Button
-										key={category}
-										type="button"
-										size="sm"
-										variant={isCurrent ? "secondary" : "outline"}
-										aria-pressed={isCurrent}
-										disabled={isSaving}
-										className="min-h-11 tracking-normal normal-case sm:min-h-9"
-										onClick={() => void saveCategory(category)}
-									>
-										{isCurrent && <RiCheckLine aria-hidden="true" />}
-										{category}
-									</Button>
-								);
-							})}
-						</div>
-						<form onSubmit={handleCustomSubmit} className="flex gap-2">
-							<label
-								htmlFor={`quick-category-${expense.id}`}
-								className="sr-only"
-							>
-								Outra categoria
-							</label>
-							<div className="min-w-0 flex-1">
-								<CategoryInput
-									id={`quick-category-${expense.id}`}
-									size="compact"
-									placeholder="Outra categoria"
-									suggestions={allCategories}
-									readOnly={isSaving}
-									value={customCategory}
-									onValueChange={setCustomCategory}
-								/>
-							</div>
+			</PopoverTrigger>
+			<PopoverContent
+				align="start"
+				collisionPadding={12}
+				// After a save, focus is placed by restoreFocusAfterSave.
+				finalFocus={() => !hasJustSaved.current}
+				className="max-w-[calc(100vw-1.5rem)] gap-3 p-3"
+			>
+				<PopoverTitle className="text-sm font-semibold normal-case">
+					Categoria de “{expense.description}”
+				</PopoverTitle>
+				<div className="flex flex-wrap gap-2">
+					{chips.map((category) => {
+						const isCurrent = category === currentCategory;
+						return (
 							<Button
-								type="submit"
+								key={category}
+								type="button"
 								size="sm"
-								disabled={isSaving || !customCategory.trim()}
-								className="min-h-11 sm:min-h-9"
+								variant={isCurrent ? "secondary" : "outline"}
+								aria-pressed={isCurrent}
+								disabled={isSaving}
+								className="min-h-11 tracking-normal normal-case sm:min-h-9"
+								onClick={() => void saveCategory(category)}
 							>
-								{isSaving ? "Salvando…" : "Salvar"}
+								{isCurrent && <RiCheckLine aria-hidden="true" />}
+								{category}
 							</Button>
-						</form>
-						{errorMessage && (
-							<p
-								role="alert"
-								className="text-destructive flex items-start gap-2 text-xs"
-							>
-								<RiErrorWarningLine
-									aria-hidden="true"
-									className="mt-0.5 size-3.5 shrink-0"
-								/>
-								{errorMessage}
-							</p>
-						)}
-					</Popover.Popup>
-				</Popover.Positioner>
-			</Popover.Portal>
-		</Popover.Root>
+						);
+					})}
+				</div>
+				<form onSubmit={handleCustomSubmit} className="flex gap-2">
+					<label htmlFor={`quick-category-${expense.id}`} className="sr-only">
+						Outra categoria
+					</label>
+					<div className="min-w-0 flex-1">
+						<CategoryInput
+							id={`quick-category-${expense.id}`}
+							size="compact"
+							placeholder="Outra categoria"
+							suggestions={allCategories}
+							readOnly={isSaving}
+							value={customCategory}
+							onValueChange={setCustomCategory}
+						/>
+					</div>
+					<Button
+						type="submit"
+						size="sm"
+						disabled={isSaving || !customCategory.trim()}
+						className="min-h-11 sm:min-h-9"
+					>
+						{isSaving ? "Salvando…" : "Salvar"}
+					</Button>
+				</form>
+				{errorMessage && (
+					<p
+						role="alert"
+						className="text-destructive flex items-start gap-2 text-xs"
+					>
+						<RiErrorWarningLine
+							aria-hidden="true"
+							className="mt-0.5 size-3.5 shrink-0"
+						/>
+						{errorMessage}
+					</p>
+				)}
+			</PopoverContent>
+		</Popover>
 	);
 }
