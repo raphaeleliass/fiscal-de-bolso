@@ -68,7 +68,10 @@ bot?.on("message:text", async (ctx) => {
 	}
 	const category = ENV.GEMINI_API_KEY
 		? await classifyExpense(ENV.GEMINI_API_KEY, entry.description).catch(
-				() => "Sem categoria",
+				(error) => {
+					console.error("Falha ao classificar despesa:", error);
+					return "Sem categoria";
+				},
 			)
 		: "Sem categoria";
 	await db
@@ -142,7 +145,9 @@ bot?.on("message:voice", async (ctx) => {
 			const bytes = Buffer.from(await audio.arrayBuffer());
 			if (bytes.length > maxBytes) throw new Error("Arquivo excedeu o limite");
 			entry = await extractVoiceExpense(ENV.GEMINI_API_KEY, bytes, "audio/ogg");
-		} catch {
+		} catch (error) {
+			// The reply stays generic; the log says which step failed.
+			console.error("Falha ao processar áudio do Telegram:", error);
 			await ctx.reply(
 				"Não consegui processar o áudio. Tente novamente ou envie a despesa por texto.",
 			);
