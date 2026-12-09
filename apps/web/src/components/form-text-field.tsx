@@ -5,7 +5,8 @@ import {
 	FieldLabel,
 } from "@fiscal-de-bolso/ui/components/field";
 import { Input } from "@fiscal-de-bolso/ui/components/input";
-import type { ComponentProps, ReactNode } from "react";
+import { RiEyeLine, RiEyeOffLine } from "@remixicon/react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { type FieldValues, type Path, useFormContext } from "react-hook-form";
 
 type FormTextFieldProps<Values extends FieldValues> = {
@@ -29,8 +30,11 @@ export function FormTextField<Values extends FieldValues>({
 	label,
 	labelAside,
 	description,
+	type,
 	...inputProps
 }: FormTextFieldProps<Values>) {
+	const isPassword = type === "password";
+	const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 	const { register, getFieldState, formState } = useFormContext<Values>();
 	const { error } = getFieldState(name, formState);
 	const hintId = `${id}-hint`;
@@ -46,14 +50,36 @@ export function FormTextField<Values extends FieldValues>({
 			) : (
 				<FieldLabel htmlFor={id}>{label}</FieldLabel>
 			)}
-			<Input
-				variant="comfortable"
-				{...inputProps}
-				{...register(name)}
-				id={id}
-				aria-invalid={Boolean(error) || undefined}
-				aria-describedby={hasHint ? hintId : undefined}
-			/>
+			<div className="relative">
+				<Input
+					variant="comfortable"
+					{...inputProps}
+					{...register(name)}
+					type={isPassword && isPasswordVisible ? "text" : type}
+					id={id}
+					aria-invalid={Boolean(error) || undefined}
+					aria-describedby={hasHint ? hintId : undefined}
+					className={isPassword ? "pr-11" : undefined}
+				/>
+				{isPassword && (
+					// Typing blind on a phone, or where a password manager can't
+					// fill in (Telegram's in-app browser), is where typos happen.
+					<button
+						type="button"
+						aria-label="Mostrar senha"
+						aria-pressed={isPasswordVisible}
+						aria-controls={id}
+						onClick={() => setIsPasswordVisible((isVisible) => !isVisible)}
+						className="text-muted-foreground hover:text-foreground absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center"
+					>
+						{isPasswordVisible ? (
+							<RiEyeOffLine aria-hidden="true" className="size-4" />
+						) : (
+							<RiEyeLine aria-hidden="true" className="size-4" />
+						)}
+					</button>
+				)}
+			</div>
 			{error ? (
 				<FieldError id={hintId}>{error.message}</FieldError>
 			) : description ? (
