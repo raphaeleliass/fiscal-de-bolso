@@ -6,7 +6,7 @@ import {
 	FieldLabel,
 } from "@fiscal-de-bolso/ui/components/field";
 import { Input } from "@fiscal-de-bolso/ui/components/input";
-import { RiErrorWarningLine } from "@remixicon/react";
+import { RiErrorWarningLine, RiTelegram2Line } from "@remixicon/react";
 import { useBlocker } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
 import { InlineConfirm } from "@/components/inline-confirm";
@@ -25,6 +25,7 @@ import {
 	combineDateAndTime,
 	type Expense,
 	formatCurrency,
+	isRecordedByBot,
 	localDayKey,
 	localTimeKey,
 	parseAmountToCents,
@@ -210,10 +211,22 @@ export function ExpenseSheet({
 					>
 						{isNew ? "Nova despesa" : "Editar despesa"}
 					</SheetTitle>
-					<SheetDescription>
-						{isNew
-							? "Se o gasto foi em outro dia, ajuste a data."
-							: "Corrija qualquer campo, inclusive a data."}
+					<SheetDescription className="text-pretty">
+						{isNew ? (
+							"Se o gasto foi em outro dia, ajuste a data."
+						) : expense && isRecordedByBot(expense) ? (
+							// Fixing what the bot got wrong is the main reason to open an entry.
+							<>
+								<RiTelegram2Line
+									aria-hidden="true"
+									className="mr-1.5 inline size-3.5 align-[-0.125em]"
+								/>
+								Registrada pelo Telegram. Corrija o que o bot entendeu errado,
+								inclusive a data.
+							</>
+						) : (
+							"Corrija qualquer campo, inclusive a data."
+						)}
 					</SheetDescription>
 				</SheetHeader>
 
