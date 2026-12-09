@@ -1,12 +1,20 @@
 import { Button } from "@fiscal-de-bolso/ui/components/button";
-import { Input } from "@fiscal-de-bolso/ui/components/input";
-import { Label } from "@fiscal-de-bolso/ui/components/label";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "sonner";
-
+import { z } from "zod";
+import { FormTextField } from "@/components/form-text-field";
 import { usePublicRouteMotion } from "@/lib/animation/use-public-route-motion";
 import { authClient } from "@/lib/auth-client";
+import { passwordField } from "@/lib/form-schemas";
+
+const resetPasswordSchema = z.object({
+	password: passwordField("Use uma senha de pelo menos 8 caracteres."),
+});
+
+type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
 
 export const Route = createFileRoute("/reset-password")({
 	component: ResetPassword,
@@ -15,14 +23,15 @@ export const Route = createFileRoute("/reset-password")({
 function ResetPassword() {
 	const motionScope = usePublicRouteMotion();
 	const token = new URLSearchParams(window.location.search).get("token");
-	const [password, setPassword] = useState("");
-	const [pending, setPending] = useState(false);
 	const [done, setDone] = useState(false);
+	const form = useForm<ResetPasswordValues>({
+		resolver: zodResolver(resetPasswordSchema),
+		defaultValues: { password: "" },
+	});
+	const isSubmitting = form.formState.isSubmitting;
 
-	async function submit(event: React.FormEvent<HTMLFormElement>) {
-		event.preventDefault();
+	async function savePassword({ password }: ResetPasswordValues) {
 		if (!token) return;
-		setPending(true);
 		try {
 			const { error } = await authClient.resetPassword({
 				token,
@@ -32,8 +41,6 @@ function ResetPassword() {
 			setDone(true);
 		} catch {
 			toast.error("Link inválido ou expirado. Solicite um novo link.");
-		} finally {
-			setPending(false);
 		}
 	}
 
@@ -52,23 +59,25 @@ function ResetPassword() {
 					</Link>
 				</p>
 			) : token ? (
-				<form onSubmit={submit} className="space-y-4">
-					<div className="space-y-2">
-						<Label htmlFor="password">Nova senha</Label>
-						<Input
+				<FormProvider {...form}>
+					<form
+						noValidate
+						onSubmit={form.handleSubmit(savePassword)}
+						className="space-y-4"
+					>
+						<FormTextField<ResetPasswordValues>
+							name="password"
 							id="password"
+							label="Nova senha"
 							type="password"
-							required
-							minLength={8}
 							autoComplete="new-password"
-							value={password}
-							onChange={(event) => setPassword(event.target.value)}
+							description="Pelo menos 8 caracteres."
 						/>
-					</div>
-					<Button type="submit" disabled={pending} className="w-full">
-						{pending ? "Salvando..." : "Salvar senha"}
-					</Button>
-				</form>
+						<Button type="submit" disabled={isSubmitting} className="w-full">
+							{isSubmitting ? "Salvando…" : "Salvar senha"}
+						</Button>
+					</form>
+				</FormProvider>
 			) : (
 				<p>
 					Link inválido.{" "}
