@@ -61,11 +61,9 @@ export function ExpenseLedger({
 					showMonthHeadings &&
 					(dayIndex === 0 || dayMonthKey(days[dayIndex - 1]) !== monthKey);
 				return (
-					<section
-						key={day.dayKey}
-						aria-labelledby={`day-${day.dayKey}`}
-						className="flex flex-col"
-					>
+					// A plain group: a labelled section per day would add a landmark
+					// for every day of the month. The h2 still serves heading navigation.
+					<div key={day.dayKey} className="flex flex-col">
 						{startsMonth && (
 							<p
 								className={`border-foreground font-heading flex items-baseline justify-between gap-4 border-b px-1 pb-2 text-sm font-semibold ${dayIndex === 0 ? "" : "pt-8"}`}
@@ -102,7 +100,7 @@ export function ExpenseLedger({
 								/>
 							))}
 						</ul>
-					</section>
+					</div>
 				);
 			})}
 		</div>
