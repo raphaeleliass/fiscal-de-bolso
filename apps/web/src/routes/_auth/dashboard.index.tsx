@@ -44,6 +44,7 @@ import {
 	uncategorizedLabel,
 } from "./-dashboard/month";
 import { MonthHeader } from "./-dashboard/month-header";
+import { SearchHeader } from "./-dashboard/search-header";
 import { TelegramStatusStrip } from "./-dashboard/telegram-status-strip";
 import { useLedgerShortcuts } from "./-dashboard/use-ledger-shortcuts";
 
@@ -122,6 +123,8 @@ function LedgerPage() {
 	const isTelegramConnected = currentAccount?.telegram?.status === "approved";
 
 	function handleMonthChange(monthOffset: number) {
+		// Search results span every month; the arrows would change nothing visible.
+		if (isSearching) return;
 		setVisibleCount(pageSize);
 		void navigate({
 			// Read the month from the URL being updated, not from this render,
@@ -137,9 +140,14 @@ function LedgerPage() {
 					earliestMonthKey === undefined ||
 					nextMonthKey < earliestMonthKey;
 				if (isOutOfRange) return current;
+				// A category the new month doesn't have would show an empty list.
+				const keepsCategory = expensesInMonth(allExpenses, nextMonthKey).some(
+					(expense) => matchesCategoryFilter(expense, current.categoria),
+				);
 				return {
 					...current,
 					mes: nextMonthKey === currentMonthKey ? undefined : nextMonthKey,
+					categoria: keepsCategory ? current.categoria : undefined,
 				};
 			},
 		});
@@ -306,23 +314,27 @@ function LedgerPage() {
 				</section>
 			) : (
 				<>
-					<MonthHeader
-						monthKey={monthKey}
-						isCurrentMonth={isCurrentMonth}
-						canGoBack={canGoBack}
-						totalCents={monthTotalCents}
-						expenseCount={monthExpenses.length}
-						uncategorizedCount={uncategorizedCount}
-						isUncategorizedFiltered={search.categoria === uncategorizedLabel}
-						onMonthChange={handleMonthChange}
-						onShowUncategorized={() =>
-							handleSelectCategory(
-								search.categoria === uncategorizedLabel
-									? undefined
-									: uncategorizedLabel,
-							)
-						}
-					/>
+					{isSearching ? (
+						<SearchHeader />
+					) : (
+						<MonthHeader
+							monthKey={monthKey}
+							isCurrentMonth={isCurrentMonth}
+							canGoBack={canGoBack}
+							totalCents={monthTotalCents}
+							expenseCount={monthExpenses.length}
+							uncategorizedCount={uncategorizedCount}
+							isUncategorizedFiltered={search.categoria === uncategorizedLabel}
+							onMonthChange={handleMonthChange}
+							onShowUncategorized={() =>
+								handleSelectCategory(
+									search.categoria === uncategorizedLabel
+										? undefined
+										: uncategorizedLabel,
+								)
+							}
+						/>
+					)}
 
 					{currentAccount && <TelegramStatusStrip account={currentAccount} />}
 
