@@ -5,6 +5,7 @@ import {
 	RiInformationLine,
 	RiLoader4Line,
 } from "@remixicon/react";
+import type { QueryClient } from "@tanstack/react-query";
 import {
 	createRootRouteWithContext,
 	HeadContent,
@@ -21,7 +22,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import "../index.css";
 import { useIsBottomEdgeCovered } from "@/lib/toast-placement";
 
-export type RouterAppContext = Record<string, never>;
+export type RouterAppContext = { queryClient: QueryClient };
 
 export const Route = createRootRouteWithContext<RouterAppContext>()({
 	component: RootComponent,

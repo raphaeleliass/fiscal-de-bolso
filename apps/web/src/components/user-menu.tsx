@@ -9,12 +9,14 @@ import {
 } from "@fiscal-de-bolso/ui/components/dropdown-menu";
 import { Skeleton } from "@fiscal-de-bolso/ui/components/skeleton";
 import { RiAccountCircleLine } from "@remixicon/react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 
 export default function UserMenu() {
 	const navigate = useNavigate();
+	const queryClient = useQueryClient();
 	const { data: session, isPending } = authClient.useSession();
 
 	if (isPending) {
@@ -68,6 +70,9 @@ export default function UserMenu() {
 							authClient.signOut({
 								fetchOptions: {
 									onSuccess: () => {
+										// Nothing of this account (session, expenses, admin
+										// lists) may show to whoever signs in next.
+										queryClient.clear();
 										navigate({
 											to: "/",
 										});

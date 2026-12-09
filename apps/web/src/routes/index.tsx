@@ -10,13 +10,13 @@ import {
 } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { useLandingMotion } from "@/lib/animation/use-landing-motion";
-import { authClient } from "@/lib/auth-client";
+import { sessionQueryOptions } from "@/lib/session-query";
 
 export const Route = createFileRoute("/")({
 	component: HomeComponent,
-	beforeLoad: async () => {
-		const session = await authClient.getSession();
-		if (session.data) throw redirect({ to: "/dashboard", replace: true });
+	beforeLoad: async ({ context }) => {
+		const session = await context.queryClient.fetchQuery(sessionQueryOptions);
+		if (session) throw redirect({ to: "/dashboard", replace: true });
 	},
 });
 

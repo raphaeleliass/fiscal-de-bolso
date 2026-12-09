@@ -1,12 +1,12 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 
-import { authClient } from "@/lib/auth-client";
+import { sessionQueryOptions } from "@/lib/session-query";
 
 export const Route = createFileRoute("/_auth")({
 	component: AuthLayout,
-	beforeLoad: async () => {
-		const session = await authClient.getSession();
-		if (!session.data) {
+	beforeLoad: async ({ context }) => {
+		const session = await context.queryClient.fetchQuery(sessionQueryOptions);
+		if (!session) {
 			throw redirect({
 				to: "/login",
 			});

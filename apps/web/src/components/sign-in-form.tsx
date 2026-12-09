@@ -7,6 +7,7 @@ import {
 	CardTitle,
 } from "@fiscal-de-bolso/ui/components/card";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
@@ -16,6 +17,7 @@ import { FormTextField } from "@/components/form-text-field";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { emailField, passwordField } from "@/lib/form-schemas";
+import { sessionQueryKey } from "@/lib/session-query";
 import Loader from "./loader";
 
 const signInSchema = z.object({
@@ -34,6 +36,7 @@ export default function SignInForm({
 }) {
 	const [error, setError] = useState("");
 	const navigate = useNavigate({ from: "/" });
+	const queryClient = useQueryClient();
 	const { isPending } = authClient.useSession();
 	const form = useForm<SignInValues>({
 		resolver: zodResolver(signInSchema),
@@ -44,6 +47,8 @@ export default function SignInForm({
 		setError("");
 		await authClient.signIn.email(values, {
 			onSuccess: () => {
+				// The guard cached "signed out" on the way here.
+				queryClient.removeQueries({ queryKey: sessionQueryKey });
 				navigate({ to: "/dashboard" });
 				toast.success("Login realizado");
 			},

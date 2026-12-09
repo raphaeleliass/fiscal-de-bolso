@@ -37,7 +37,7 @@ const router = createRouter({
 				: false,
 	},
 	defaultPendingComponent: () => <Loader />,
-	context: {},
+	context: { queryClient },
 });
 
 declare module "@tanstack/react-router" {

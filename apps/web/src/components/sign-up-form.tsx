@@ -7,6 +7,7 @@ import {
 	CardTitle,
 } from "@fiscal-de-bolso/ui/components/card";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
@@ -16,6 +17,7 @@ import { FormTextField } from "@/components/form-text-field";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { emailField, passwordField } from "@/lib/form-schemas";
+import { sessionQueryKey } from "@/lib/session-query";
 import Loader from "./loader";
 
 const signUpSchema = z.object({
@@ -39,6 +41,7 @@ export default function SignUpForm({
 }) {
 	const [error, setError] = useState("");
 	const navigate = useNavigate({ from: "/" });
+	const queryClient = useQueryClient();
 	const { isPending } = authClient.useSession();
 	const form = useForm<SignUpValues>({
 		resolver: zodResolver(signUpSchema),
@@ -50,6 +53,8 @@ export default function SignUpForm({
 		await authClient.signUp.email(values, {
 			headers: { "x-invitation-token": invite ?? "" },
 			onSuccess: () => {
+				// The guard cached "signed out" on the way here.
+				queryClient.removeQueries({ queryKey: sessionQueryKey });
 				navigate({ to: "/dashboard" });
 				toast.success("Conta criada. Aguarde a aprovação do administrador.");
 			},

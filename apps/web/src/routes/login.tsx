@@ -4,13 +4,13 @@ import SignInForm from "@/components/sign-in-form";
 import SignUpForm from "@/components/sign-up-form";
 import { ENV } from "@/env.public";
 import { usePublicRouteMotion } from "@/lib/animation/use-public-route-motion";
-import { authClient } from "@/lib/auth-client";
+import { sessionQueryOptions } from "@/lib/session-query";
 
 export const Route = createFileRoute("/login")({
 	component: RouteComponent,
-	beforeLoad: async () => {
-		const session = await authClient.getSession();
-		if (session.data) throw redirect({ to: "/dashboard", replace: true });
+	beforeLoad: async ({ context }) => {
+		const session = await context.queryClient.fetchQuery(sessionQueryOptions);
+		if (session) throw redirect({ to: "/dashboard", replace: true });
 	},
 });
 
