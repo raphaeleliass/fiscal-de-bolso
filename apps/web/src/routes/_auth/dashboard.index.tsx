@@ -54,6 +54,8 @@ type LedgerSearch = {
 	mes?: MonthKey;
 	/** A category name, or "Sem categoria" for uncategorized expenses. */
 	categoria?: string;
+	/** The search text, so a reload or a shared link keeps the results. */
+	busca?: string;
 };
 
 export const Route = createFileRoute("/_auth/dashboard/")({
@@ -63,6 +65,10 @@ export const Route = createFileRoute("/_auth/dashboard/")({
 		categoria:
 			typeof search.categoria === "string" && search.categoria.trim()
 				? search.categoria
+				: undefined,
+		busca:
+			typeof search.busca === "string" && search.busca.trim()
+				? search.busca
 				: undefined,
 	}),
 });
@@ -82,13 +88,26 @@ function LedgerPage() {
 	const expenses = useResource<Expense[]>("/api/expenses");
 	const search = Route.useSearch();
 	const navigate = useNavigate({ from: Route.fullPath });
-	const [searchText, setSearchText] = useState("");
+	// The field keeps its own state while typing; the URL mirrors it.
+	const [searchText, setSearchTextState] = useState(search.busca ?? "");
 	const [visibleCount, setVisibleCount] = useState(pageSize);
 	const [sheet, setSheet] = useState<SheetState>({
 		session: 0,
 		isOpen: false,
 	});
 	const newExpenseButtonRef = useRef<HTMLButtonElement>(null);
+
+	function setSearchText(nextSearchText: string) {
+		setSearchTextState(nextSearchText);
+		void navigate({
+			search: (current) => ({
+				...current,
+				busca: nextSearchText.trim() ? nextSearchText : undefined,
+			}),
+			// One history entry per search, not one per keystroke.
+			replace: true,
+		});
+	}
 	const searchInputRef = useRef<HTMLInputElement>(null);
 
 	const { hiddenExpenseIds, deleteWithUndo } = useDeferredDelete();
@@ -383,7 +402,11 @@ function LedgerPage() {
 						{isSearching ? (
 							<ListSummary
 								label={resultsLabel(listedExpenses.length)}
-								totalCents={sumCents(listedExpenses)}
+								totalCents={
+									listedExpenses.length > 0
+										? sumCents(listedExpenses)
+										: undefined
+								}
 								clearLabel="Limpar busca"
 								onClear={() => {
 									setSearchText("");
@@ -399,6 +422,14 @@ function LedgerPage() {
 									onClear={() => handleSelectCategory(undefined)}
 								/>
 							)
+						)}
+
+						{isSearching && listedExpenses.length === 0 && (
+							<p className="text-muted-foreground max-w-prose px-1 text-sm text-pretty">
+								Nada encontrado para “{searchText.trim()}”. A busca procura na
+								descrição, na categoria e no valor, sem diferenciar acentos.
+								Tente parte de uma palavra ou um valor como 12,50.
+							</p>
 						)}
 
 						{!isSearching && monthExpenses.length === 0 && (

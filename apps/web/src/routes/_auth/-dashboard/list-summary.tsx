@@ -5,7 +5,8 @@ import { countLabel } from "./month";
 type ListSummaryProps = {
 	/** "12 resultados em todos os meses" or "Alimentação · 12 lançamentos". */
 	label: string;
-	totalCents: number;
+	/** Left out when there is nothing to add up. */
+	totalCents?: number;
 	clearLabel: string;
 	onClear: () => void;
 };
@@ -34,9 +35,11 @@ export function ListSummary({
 					{clearLabel}
 				</button>
 			</p>
-			<p className="shrink-0 text-right text-sm font-semibold tabular-nums">
-				{formatCurrency(totalCents)}
-			</p>
+			{totalCents !== undefined && (
+				<p className="shrink-0 text-right text-sm font-semibold tabular-nums">
+					{formatCurrency(totalCents)}
+				</p>
+			)}
 		</div>
 	);
 }
