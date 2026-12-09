@@ -60,7 +60,12 @@ function RootComponent() {
 						<Outlet />
 					</div>
 				</SmoothScrollProvider>
-				<Toaster richColors />
+				<Toaster
+					richColors
+					// On phones the ledger docks "Nova despesa" to the bottom edge; toasts
+					// sit above it so an undo never hides the button.
+					mobileOffset={{ bottom: "calc(env(safe-area-inset-bottom) + 80px)" }}
+				/>
 			</ThemeProvider>
 			{import.meta.env.DEV && pathname !== "/" && (
 				<TanStackRouterDevtools position="bottom-right" />
