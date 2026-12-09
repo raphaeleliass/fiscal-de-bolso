@@ -1,39 +1,128 @@
 import { useEffect, useState } from "react";
+import { InlineConfirm } from "@/components/inline-confirm";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { telegramIdentity, telegramStatusLabel } from "@/lib/account";
 import { api } from "@/lib/api";
 import { useAction } from "@/lib/use-action";
+import { cn } from "@/lib/utils";
 import { useAccount } from "./account-context";
+import { useTelegramStartLink } from "./use-telegram-start-link";
+
+const expiryTimeFormat = new Intl.DateTimeFormat("pt-BR", {
+	hour: "2-digit",
+	minute: "2-digit",
+});
+
+// Every action button fills the width on phones, where they stack.
+const actionClassName = "w-full sm:w-auto";
+
+type PendingConfirmation = "regenerate" | "unlink" | null;
 
 // The connection is a handshake: create a link, open it in Telegram, confirm
 // the account shown here, then wait for an admin to approve it.
 export function TelegramConnection() {
 	const account = useAccount();
 	const action = useAction();
-	const [startLink, setStartLink] = useState<string>();
+	const { startLink, saveStartLink, clearStartLink } = useTelegramStartLink();
+	const [pendingConfirmation, setPendingConfirmation] =
+		useState<PendingConfirmation>(null);
 	const [now, setNow] = useState(Date.now);
 	const current = account.data;
 	const link = current?.telegram;
-	const expirable =
-		link &&
-		(link.status === "pending" || link.status === "awaiting_confirmation");
-	const expires =
-		expirable && link.expiresAt ? Date.parse(link.expiresAt) : undefined;
-	const expired = expires !== undefined && expires <= now;
+	const status = link?.status;
+	const isExpirable =
+		status === "pending" || status === "awaiting_confirmation";
+	const expiresAt =
+		isExpirable && link?.expiresAt ? Date.parse(link.expiresAt) : undefined;
+	const isExpired = expiresAt !== undefined && expiresAt <= now;
 	const identity = link && telegramIdentity(link);
+
 	useEffect(() => {
-		if (expires === undefined || !Number.isFinite(expires)) return;
+		if (expiresAt === undefined || !Number.isFinite(expiresAt)) return;
 		const timer = window.setTimeout(
 			() => setNow(Date.now()),
-			Math.max(0, expires - Date.now()),
+			Math.max(0, expiresAt - Date.now()),
 		);
 		return () => window.clearTimeout(timer);
-	}, [expires]);
+	}, [expiresAt]);
 
-	const approved = link?.status === "approved";
+	// Once the bot has seen the link, it has done its job.
+	useEffect(() => {
+		if (
+			status === "awaiting_confirmation" ||
+			status === "confirmed" ||
+			status === "approved"
+		)
+			clearStartLink();
+	}, [status, clearStartLink]);
+
+	const isApproved = status === "approved";
+	const isWaiting =
+		!isExpired &&
+		(status === "pending" ||
+			status === "awaiting_confirmation" ||
+			status === "confirmed");
+	const canOpenStartLink = !isExpired && status === "pending" && startLink;
 	const canGenerate =
-		!link || expired || link.status === "pending" || link.status === "rejected";
-	const canConfirm = !expired && link?.status === "awaiting_confirmation";
+		!link || isExpired || status === "pending" || status === "rejected";
+	const canConfirm = !isExpired && status === "awaiting_confirmation";
+	const isBusy = Boolean(action.busy);
+
+	function generateLink() {
+		setPendingConfirmation(null);
+		void action.run(
+			"telegram",
+			() => api<{ url: string }>("/api/telegram/link", { method: "POST" }),
+			"Link criado. Abra o Telegram para iniciar a conexão.",
+			({ url }) => {
+				saveStartLink(url);
+				void account.reload();
+			},
+		);
+	}
+
+	function handleGenerateClick() {
+		// Replacing a link the person can still open deserves a second look;
+		// one this tab no longer has can be replaced directly.
+		if (canOpenStartLink) setPendingConfirmation("regenerate");
+		else generateLink();
+	}
+
+	function confirmAccount() {
+		if (!link) return;
+		void action.run(
+			"telegram",
+			() =>
+				api(`/api/telegram/link/${link.id}/confirm`, { method: "POST" }).catch(
+					(error) => {
+						void account.reload();
+						throw error;
+					},
+				),
+			"Conta confirmada. Aguarde a aprovação.",
+			() => {
+				account.setData((data) =>
+					data ? { ...data, telegram: { ...link, status: "confirmed" } } : data,
+				);
+				void account.reload();
+			},
+		);
+	}
+
+	function unlink() {
+		setPendingConfirmation(null);
+		void action.run(
+			"telegram",
+			() => api("/api/telegram/link", { method: "DELETE" }),
+			"Telegram desvinculado.",
+			() => {
+				clearStartLink();
+				account.setData((data) => (data ? { ...data, telegram: null } : data));
+				void account.reload();
+			},
+		);
+	}
+
 	return (
 		<section
 			aria-label="Conexão com o Telegram"
@@ -42,7 +131,7 @@ export function TelegramConnection() {
 			<dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-sm">
 				<dt className="text-muted-foreground">Situação</dt>
 				<dd role="status" className="font-semibold wrap-anywhere">
-					{expired
+					{isExpired
 						? "Link expirado"
 						: link
 							? telegramStatusLabel[link.status]
@@ -54,13 +143,21 @@ export function TelegramConnection() {
 						<dd className="wrap-anywhere">{identity}</dd>
 					</>
 				)}
+				{expiresAt !== undefined && !isExpired && (
+					<>
+						<dt className="text-muted-foreground">Link válido</dt>
+						<dd className="tabular-nums">
+							até às {expiryTimeFormat.format(expiresAt)}
+						</dd>
+					</>
+				)}
 			</dl>
-			{approved ? (
+			{isApproved ? (
 				<p className="text-muted-foreground max-w-prose text-sm">
 					Envie o valor em reais seguido da descrição. Exemplo:{" "}
 					<strong className="whitespace-nowrap">12,50 Café</strong>.
 				</p>
-			) : expired ? (
+			) : isExpired ? (
 				<p className="text-muted-foreground max-w-prose text-sm">
 					Gere outro link para reiniciar a conexão.
 				</p>
@@ -69,7 +166,7 @@ export function TelegramConnection() {
 					Confira a conta exibida e confirme a conexão. Depois, aguarde a
 					aprovação.
 				</p>
-			) : link?.status === "confirmed" ? (
+			) : status === "confirmed" ? (
 				<p className="text-muted-foreground max-w-prose text-sm">
 					Você já confirmou a conta. O registro será liberado após a aprovação.
 				</p>
@@ -79,133 +176,109 @@ export function TelegramConnection() {
 					ao painel para confirmar a conta.
 				</p>
 			)}
-			<div className="flex flex-wrap gap-2">
-				{approved && current?.telegramBotUrl && (
-					<a
-						href={current.telegramBotUrl}
-						className={buttonVariants({ size: "lg" })}
-						target="_blank"
-						rel="noreferrer"
-					>
-						Abrir bot
-					</a>
-				)}
-				{!expired && startLink && canGenerate && (
-					<a
-						href={startLink}
-						target="_blank"
-						rel="noreferrer"
-						className={buttonVariants({ size: "lg" })}
-					>
-						Abrir Telegram
-					</a>
-				)}
-				{canGenerate && (
-					<Button
-						size="lg"
-						variant={startLink && !expired ? "outline" : "default"}
-						disabled={!!action.busy}
-						onClick={() => {
-							if (
-								link?.status === "pending" &&
-								!expired &&
-								!window.confirm(
-									"Gerar outro link invalida o anterior. Continuar?",
-								)
-							)
-								return;
-							void action.run(
-								"telegram",
-								() =>
-									api<{ url: string }>("/api/telegram/link", {
-										method: "POST",
-									}),
-								"Link criado. Abra o Telegram para iniciar a conexão.",
-								({ url }) => {
-									setStartLink(url);
-									void account.reload();
-								},
-							);
-						}}
-					>
-						{link ? "Gerar novo link" : "Criar link do Telegram"}
-					</Button>
-				)}
-				{canConfirm && (
-					<Button
-						size="lg"
-						disabled={!!action.busy}
-						onClick={() =>
-							void action.run(
-								"telegram",
-								() =>
-									api(`/api/telegram/link/${link.id}/confirm`, {
-										method: "POST",
-									}).catch((error) => {
-										void account.reload();
-										throw error;
-									}),
-								"Conta confirmada. Aguarde a aprovação.",
-								() => {
-									account.setData((data) =>
-										data
-											? { ...data, telegram: { ...link, status: "confirmed" } }
-											: data,
-									);
-									void account.reload();
-								},
-							)
-						}
-					>
-						Confirmar este Telegram
-					</Button>
-				)}
-				{link && (
-					<Button
-						size="lg"
-						variant="outline"
-						disabled={!!action.busy}
-						onClick={() => {
-							const detail = approved
-								? " Novas despesas deixarão de ser registradas pelo bot."
-								: " A solicitação atual será encerrada.";
-							if (
-								window.confirm(
-									`Desvincular ${identity || "a conta do Telegram"}?${detail}`,
-								)
-							) {
-								void action.run(
-									"telegram",
-									() => api("/api/telegram/link", { method: "DELETE" }),
-									"Telegram desvinculado.",
-									() => {
-										setStartLink(undefined);
-										account.setData((data) =>
-											data ? { ...data, telegram: null } : data,
-										);
-										void account.reload();
-									},
-								);
-							}
-						}}
-					>
-						Desvincular
-					</Button>
-				)}
-				<Button
-					size="lg"
-					variant="outline"
-					disabled={account.loading || !!action.busy}
-					onClick={() => void account.reload()}
-				>
-					{account.loading ? "Atualizando…" : "Atualizar conexão"}
-				</Button>
-			</div>
+
+			{pendingConfirmation === "regenerate" ? (
+				<InlineConfirm
+					question="O link atual deixa de valer. Gerar outro?"
+					confirmLabel="Gerar outro"
+					cancelLabel="Manter o atual"
+					isBusy={isBusy}
+					onConfirm={generateLink}
+					onCancel={() => setPendingConfirmation(null)}
+				/>
+			) : (
+				<div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+					{isApproved && current?.telegramBotUrl && (
+						<a
+							href={current.telegramBotUrl}
+							className={cn(buttonVariants({ size: "lg" }), actionClassName)}
+							target="_blank"
+							rel="noreferrer"
+						>
+							Abrir bot
+						</a>
+					)}
+					{canOpenStartLink && (
+						<a
+							href={startLink}
+							target="_blank"
+							rel="noreferrer"
+							className={cn(buttonVariants({ size: "lg" }), actionClassName)}
+						>
+							Abrir Telegram
+						</a>
+					)}
+					{canConfirm && (
+						<Button
+							size="lg"
+							disabled={isBusy}
+							className={actionClassName}
+							onClick={confirmAccount}
+						>
+							Confirmar este Telegram
+						</Button>
+					)}
+					{canGenerate && (
+						<Button
+							size="lg"
+							variant={canOpenStartLink ? "outline" : "default"}
+							disabled={isBusy}
+							className={actionClassName}
+							onClick={handleGenerateClick}
+						>
+							{link ? "Gerar novo link" : "Criar link do Telegram"}
+						</Button>
+					)}
+					{/* Only a wait can change on its own; otherwise there is nothing to refresh. */}
+					{isWaiting && (
+						<Button
+							size="lg"
+							variant="outline"
+							disabled={account.loading || isBusy}
+							className={actionClassName}
+							onClick={() => void account.reload()}
+						>
+							{account.loading ? "Atualizando…" : "Atualizar conexão"}
+						</Button>
+					)}
+				</div>
+			)}
 			{action.feedback("telegram")}
 			{account.error && (
 				<p className="text-muted-foreground text-sm" role="status">
 					A conexão não foi atualizada. Tente atualizar novamente.
 				</p>
+			)}
+
+			{link && (
+				<div className="border-border border-t pt-4">
+					{pendingConfirmation === "unlink" ? (
+						<InlineConfirm
+							tone="destructive"
+							question={`Desvincular ${identity || "a conta do Telegram"}? ${
+								isApproved
+									? "Novas despesas deixarão de ser registradas pelo bot."
+									: "A solicitação atual será encerrada."
+							}`}
+							confirmLabel="Desvincular"
+							busyLabel="Desvinculando…"
+							cancelLabel="Manter"
+							isBusy={isBusy}
+							onConfirm={unlink}
+							onCancel={() => setPendingConfirmation(null)}
+						/>
+					) : (
+						<Button
+							variant="ghost"
+							size="lg"
+							disabled={isBusy}
+							className="text-destructive px-0 hover:bg-transparent hover:underline"
+							onClick={() => setPendingConfirmation("unlink")}
+						>
+							Desvincular Telegram
+						</Button>
+					)}
+				</div>
 			)}
 		</section>
 	);
