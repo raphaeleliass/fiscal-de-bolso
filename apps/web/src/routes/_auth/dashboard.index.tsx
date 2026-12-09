@@ -23,12 +23,12 @@ import {
 	suggestCategories,
 	suggestCategoriesFor,
 } from "./-dashboard/expense";
+import { ExpenseEditor } from "./-dashboard/expense-editor";
 import { ExpenseLedger } from "./-dashboard/expense-ledger";
 import {
 	expensesQueryOptions,
 	useUpdateExpense,
 } from "./-dashboard/expense-queries";
-import { ExpenseSheet } from "./-dashboard/expense-sheet";
 import { LedgerFooter } from "./-dashboard/ledger-footer";
 import { LedgerSkeleton } from "./-dashboard/ledger-skeleton";
 import { LedgerToolbar } from "./-dashboard/ledger-toolbar";
@@ -547,7 +547,7 @@ function LedgerPage() {
 				</>
 			)}
 
-			<ExpenseSheet
+			<ExpenseEditor
 				key={sheet.session}
 				isOpen={sheet.isOpen}
 				expense={sheet.expense}
