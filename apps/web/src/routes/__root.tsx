@@ -13,6 +13,7 @@ import SmoothScrollProvider from "@/components/smooth-scroll-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 
 import "../index.css";
+import { useIsBottomEdgeCovered } from "@/lib/toast-placement";
 
 export type RouterAppContext = Record<string, never>;
 
@@ -39,6 +40,7 @@ export const Route = createRootRouteWithContext<RouterAppContext>()({
 });
 
 function RootComponent() {
+	const isBottomEdgeCovered = useIsBottomEdgeCovered();
 	const { pathname } = useLocation();
 	return (
 		<>
@@ -62,6 +64,7 @@ function RootComponent() {
 				</SmoothScrollProvider>
 				<Toaster
 					richColors
+					position={isBottomEdgeCovered ? "top-center" : "bottom-right"}
 					// On phones the ledger docks "Nova despesa" to the bottom edge; toasts
 					// sit above it so an undo never hides the button.
 					mobileOffset={{ bottom: "calc(env(safe-area-inset-bottom) + 80px)" }}

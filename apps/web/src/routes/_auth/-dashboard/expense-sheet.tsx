@@ -8,7 +8,7 @@ import {
 import { Input } from "@fiscal-de-bolso/ui/components/input";
 import { RiErrorWarningLine, RiTelegram2Line } from "@remixicon/react";
 import { useBlocker } from "@tanstack/react-router";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { InlineConfirm } from "@/components/inline-confirm";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,6 +19,7 @@ import {
 	SheetTitle,
 } from "@/components/ui/sheet";
 import { api } from "@/lib/api";
+import { setBottomEdgeCovered } from "@/lib/toast-placement";
 import { CategoryInput } from "./category-input";
 import {
 	centsToAmountInput,
@@ -113,6 +114,12 @@ export function ExpenseSheet({
 }: ExpenseSheetProps) {
 	const isNew = !expense;
 	const isWideScreen = useMediaQuery("(min-width: 640px)");
+	const isBottomSheetOpen = isOpen && !isWideScreen;
+	useEffect(() => {
+		if (!isBottomSheetOpen) return;
+		setBottomEdgeCovered(true);
+		return () => setBottomEdgeCovered(false);
+	}, [isBottomSheetOpen]);
 	const [newExpenseId] = useState(createExpenseId);
 	const [startingValues] = useState(() => initialValues(expense));
 	const [values, setValues] = useState(startingValues);
