@@ -342,7 +342,7 @@ export function ExpenseSheet({
 							onCancel={() => setStatus("editing")}
 						/>
 					) : (
-						<div className="mt-auto flex flex-col gap-3">
+						<div className="flex flex-col gap-3">
 							<div className="grid grid-cols-2 gap-3">
 								<Button type="submit" size="lg" disabled={isBusy}>
 									{status === "saving" ? "Salvando…" : "Salvar"}
@@ -394,7 +394,7 @@ function DeleteConfirmation({
 	return (
 		<fieldset
 			aria-labelledby="expense-delete-question"
-			className="border-destructive/40 mt-auto flex flex-col gap-3 border p-4"
+			className="border-destructive/40 flex flex-col gap-3 border p-4"
 		>
 			<p id="expense-delete-question" className="text-sm">
 				Excluir <strong>{expense.description}</strong> (
