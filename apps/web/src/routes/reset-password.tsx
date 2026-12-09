@@ -1,12 +1,21 @@
-import { Button } from "@fiscal-de-bolso/ui/components/button";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { cn } from "cn";
 import { useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
-import { toast } from "sonner";
 import { z } from "zod";
+import {
+	connectionErrorMessage,
+	describeRequestFailure,
+} from "@/components/auth-section/auth-errors";
+import {
+	AuthBackLink,
+	AuthError,
+	AuthSection,
+} from "@/components/auth-section/auth-section";
+import { useDesktopAutofocus } from "@/components/auth-section/use-desktop-autofocus";
 import { FormTextField } from "@/components/form-text-field";
-import { usePublicRouteMotion } from "@/lib/animation/use-public-route-motion";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { passwordField } from "@/lib/form-schemas";
 
@@ -21,71 +30,118 @@ export const Route = createFileRoute("/reset-password")({
 });
 
 function ResetPassword() {
-	const motionScope = usePublicRouteMotion();
 	const token = new URLSearchParams(window.location.search).get("token");
 	const [done, setDone] = useState(false);
+	// A dead link and a failed request need different ways out.
+	const [error, setError] = useState<{
+		message: string;
+		isLinkProblem: boolean;
+	} | null>(null);
 	const form = useForm<ResetPasswordValues>({
 		resolver: zodResolver(resetPasswordSchema),
 		defaultValues: { password: "" },
 	});
 	const isSubmitting = form.formState.isSubmitting;
+	useDesktopAutofocus(() => form.setFocus("password"));
 
 	async function savePassword({ password }: ResetPasswordValues) {
 		if (!token) return;
+		setError(null);
 		try {
-			const { error } = await authClient.resetPassword({
+			const { error: resetError } = await authClient.resetPassword({
 				token,
 				newPassword: password,
 			});
-			if (error) throw error;
-			setDone(true);
+			if (resetError) {
+				const requestMessage = describeRequestFailure(resetError);
+				setError(
+					requestMessage
+						? { message: requestMessage, isLinkProblem: false }
+						: {
+								message: "Link inválido ou expirado. Solicite um novo link.",
+								isLinkProblem: true,
+							},
+				);
+				return;
+			}
 		} catch {
-			toast.error("Link inválido ou expirado. Solicite um novo link.");
+			setError({ message: connectionErrorMessage, isLinkProblem: false });
+			return;
 		}
+		setDone(true);
 	}
 
+	const fullWidthLink = cn(buttonVariants({ size: "lg" }), "w-full");
+
 	return (
-		<main
-			id="conteudo"
-			ref={motionScope}
-			className="mx-auto mt-10 w-full max-w-md p-6"
+		<AuthSection
+			stateKey={done ? "password-saved" : token ? "new-password" : "bad-link"}
+			title={done ? "Senha alterada" : token ? "Nova senha" : "Link inválido"}
+			description={
+				done
+					? "Use a nova senha para entrar na sua conta."
+					: token
+						? "Ao salvar, as sessões abertas em outros aparelhos são encerradas."
+						: "Este link de redefinição não funciona mais. Peça um novo para continuar."
+			}
+			hasPanel={Boolean(token) && !done}
 		>
-			<h1 className="mb-6 text-3xl font-bold">Nova senha</h1>
 			{done ? (
-				<p>
-					Senha alterada.{" "}
-					<Link to="/login" className="underline">
-						Entrar
-					</Link>
-				</p>
+				<Link to="/login" className={fullWidthLink}>
+					Entrar
+				</Link>
 			) : token ? (
-				<FormProvider {...form}>
-					<form
-						noValidate
-						onSubmit={form.handleSubmit(savePassword)}
-						className="space-y-4"
-					>
-						<FormTextField<ResetPasswordValues>
-							name="password"
-							id="password"
-							label="Nova senha"
-							type="password"
-							autoComplete="new-password"
-							description="Pelo menos 8 caracteres."
-						/>
-						<Button type="submit" disabled={isSubmitting} className="w-full">
-							{isSubmitting ? "Salvando…" : "Salvar senha"}
-						</Button>
-					</form>
-				</FormProvider>
+				<>
+					{error && (
+						<AuthError>
+							{error.message}
+							{error.isLinkProblem && (
+								<>
+									{" "}
+									<Link
+										to="/forgot-password"
+										className="underline underline-offset-4"
+									>
+										Solicitar outro link
+									</Link>
+								</>
+							)}
+						</AuthError>
+					)}
+					<FormProvider {...form}>
+						<form
+							noValidate
+							onSubmit={form.handleSubmit(savePassword)}
+							className="flex flex-col gap-5"
+						>
+							<FormTextField<ResetPasswordValues>
+								name="password"
+								id="password"
+								label="Nova senha"
+								type="password"
+								autoComplete="new-password"
+								description="Pelo menos 8 caracteres."
+							/>
+							<Button
+								size="lg"
+								type="submit"
+								disabled={isSubmitting}
+								className="w-full"
+							>
+								{isSubmitting ? "Salvando…" : "Salvar senha"}
+							</Button>
+						</form>
+					</FormProvider>
+					<AuthBackLink />
+				</>
 			) : (
-				<p>
-					Link inválido.{" "}
-					<Link to="/forgot-password" className="underline">
+				<>
+					<Link to="/forgot-password" className={fullWidthLink}>
 						Solicitar outro link
 					</Link>
-				</p>
+					<AuthBackLink />
+				</>
 			)}
-		</main>
+		</AuthSection>
 	);
 }

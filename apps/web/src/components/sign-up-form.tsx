@@ -1,11 +1,3 @@
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardFooter,
-	CardHeader,
-	CardTitle,
-} from "@fiscal-de-bolso/ui/components/card";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -13,12 +5,20 @@ import { useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
+import {
+	classifySignUpFailure,
+	connectionErrorMessage,
+	describeSignUpFailure,
+	type SignUpFailureKind,
+} from "@/components/auth-section/auth-errors";
+import { AuthError } from "@/components/auth-section/auth-section";
+import { useDesktopAutofocus } from "@/components/auth-section/use-desktop-autofocus";
+import { validateInvitation } from "@/components/auth-section/validate-invitation";
 import { FormTextField } from "@/components/form-text-field";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { emailField, passwordField } from "@/lib/form-schemas";
 import { sessionQueryKey } from "@/lib/session-query";
-import Loader from "./loader";
 
 const signUpSchema = z.object({
 	name: z
@@ -32,107 +32,129 @@ const signUpSchema = z.object({
 
 type SignUpValues = z.infer<typeof signUpSchema>;
 
+type SignUpError = { message: string; kind: SignUpFailureKind };
+
+/** Re-checks the invite after a refusal; undefined when that also fails. */
+async function isInviteStillValid(invite: string) {
+	try {
+		return (await validateInvitation(invite)).valid;
+	} catch {
+		return undefined;
+	}
+}
+
 export default function SignUpForm({
 	invite,
+	emailHint,
 	onSwitchToSignIn,
 }: {
-	invite: string | null;
+	invite: string;
+	/** The invited address, masked (r•••@gmail.com), when the server sent it. */
+	emailHint?: string;
 	onSwitchToSignIn: () => void;
 }) {
-	const [error, setError] = useState("");
+	const [error, setError] = useState<SignUpError | null>(null);
 	const navigate = useNavigate({ from: "/" });
 	const queryClient = useQueryClient();
-	const { isPending } = authClient.useSession();
 	const form = useForm<SignUpValues>({
 		resolver: zodResolver(signUpSchema),
 		defaultValues: { name: "", email: "", password: "" },
 	});
+	useDesktopAutofocus(() => form.setFocus("name"));
 
 	async function signUp(values: SignUpValues) {
-		setError("");
-		await authClient.signUp.email(values, {
-			headers: { "x-invitation-token": invite ?? "" },
-			onSuccess: () => {
-				// The guard cached "signed out" on the way here.
-				queryClient.removeQueries({ queryKey: sessionQueryKey });
-				navigate({ to: "/dashboard" });
-				toast.success("Conta criada. Aguarde a aprovação do administrador.");
-			},
-			onError: () => {
-				setError(
-					"Não foi possível continuar. Confira seus dados e tente novamente. Se o problema persistir, contate o administrador.",
-				);
-			},
-		});
+		setError(null);
+		try {
+			const { error: signUpError } = await authClient.signUp.email(values, {
+				headers: { "x-invitation-token": invite },
+			});
+			if (signUpError) {
+				const inviteStillValid =
+					signUpError.status === 403
+						? await isInviteStillValid(invite)
+						: undefined;
+				const kind = classifySignUpFailure(signUpError, inviteStillValid);
+				setError({
+					kind,
+					message: describeSignUpFailure(signUpError, kind, emailHint),
+				});
+				return;
+			}
+		} catch {
+			// fetch itself rejected: offline, DNS, CORS.
+			setError({ kind: "other", message: connectionErrorMessage });
+			return;
+		}
+		// The guard cached "signed out" on the way here.
+		queryClient.removeQueries({ queryKey: sessionQueryKey });
+		navigate({ to: "/dashboard" });
+		toast.success("Conta criada. Aguarde a aprovação do administrador.");
 	}
 
-	if (isPending) return <Loader />;
-
 	return (
-		<Card className="w-full">
-			<CardHeader>
-				<CardTitle>{invite ? "Criar conta" : "Cadastro por convite"}</CardTitle>
-				<CardDescription>
-					{invite
-						? "Preencha seus dados para aceitar o convite."
-						: "Você precisa de um convite para criar sua conta."}
-				</CardDescription>
-			</CardHeader>
-			{invite && (
-				<CardContent>
-					{error && (
-						<p role="alert" className="text-destructive mb-4 text-sm">
-							{error}
-						</p>
-					)}
-					<FormProvider {...form}>
-						<form
-							id="sign-up-form"
-							noValidate
-							onSubmit={form.handleSubmit(signUp)}
-							className="flex flex-col gap-5"
-						>
-							<FormTextField<SignUpValues>
-								name="name"
-								id="sign-up-name"
-								label="Nome"
-								autoComplete="name"
-							/>
-							<FormTextField<SignUpValues>
-								name="email"
-								id="sign-up-email"
-								label="E-mail do convite"
-								type="email"
-								autoComplete="email"
-							/>
-							<FormTextField<SignUpValues>
-								name="password"
-								id="sign-up-password"
-								label="Senha"
-								type="password"
-								autoComplete="new-password"
-								description="Pelo menos 8 caracteres."
-							/>
-							<Button
-								size="lg"
-								type="submit"
-								disabled={form.formState.isSubmitting}
-								className="w-full"
+		<>
+			{error && (
+				<AuthError>
+					{error.message}
+					{error.kind === "existing-account" && (
+						<>
+							{" "}
+							<button
+								type="button"
+								onClick={onSwitchToSignIn}
+								className="underline underline-offset-4"
 							>
-								{form.formState.isSubmitting ? "Criando conta…" : "Criar conta"}
-							</Button>
-						</form>
-					</FormProvider>
-				</CardContent>
+								Entrar
+							</button>
+						</>
+					)}
+				</AuthError>
 			)}
-			<CardFooter>
-				<p className="text-muted-foreground text-xs">
-					Já tem uma conta?{" "}
-					<Button type="button" variant="link" onClick={onSwitchToSignIn}>
-						Entrar
+			<FormProvider {...form}>
+				<form
+					id="sign-up-form"
+					noValidate
+					onSubmit={form.handleSubmit(signUp)}
+					className="flex flex-col gap-5"
+				>
+					<FormTextField<SignUpValues>
+						name="name"
+						id="sign-up-name"
+						label="Nome"
+						autoComplete="name"
+					/>
+					<FormTextField<SignUpValues>
+						name="email"
+						id="sign-up-email"
+						label="E-mail do convite"
+						type="email"
+						autoComplete="email"
+					/>
+					<FormTextField<SignUpValues>
+						name="password"
+						id="sign-up-password"
+						label="Senha"
+						type="password"
+						autoComplete="new-password"
+						description="Pelo menos 8 caracteres."
+					/>
+					<Button
+						size="lg"
+						type="submit"
+						disabled={form.formState.isSubmitting}
+						className="w-full"
+					>
+						{form.formState.isSubmitting ? "Criando conta…" : "Criar conta"}
 					</Button>
-				</p>
-			</CardFooter>
-		</Card>
+				</form>
+			</FormProvider>
+
+			<p className="text-muted-foreground text-xs">
+				Já tem uma conta?{" "}
+				<Button type="button" variant="link" onClick={onSwitchToSignIn}>
+					Entrar
+				</Button>
+			</p>
+		</>
 	);
 }

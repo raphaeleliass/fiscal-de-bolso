@@ -1,0 +1,131 @@
+@reference "../../index.css";
+
+/* Auth screens are one more section of the site, on the landing's grid:
+   heading column on the left, the panel on the right. On phones the panel
+   moves up under the title so the action stays above the fold. */
+.auth-page {
+	@apply mx-auto w-full min-w-0 max-w-6xl px-5 pt-8 pb-16 sm:px-8 sm:pt-16;
+}
+.auth-section {
+	@apply grid grid-cols-1 items-start gap-8 lg:gap-x-16 lg:gap-y-10;
+	grid-template-areas: "heading" "panel";
+}
+/* Only states with a fact get the fact row; others get no empty row. */
+.auth-section:has(.auth-fact) {
+	grid-template-areas: "figure" "heading" "panel";
+}
+/* On wide screens it is the landing hero's grid: the panel takes the
+   27rem column where the hero's demo sits. */
+@media (min-width: 64rem) {
+	.auth-section {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 27rem);
+		grid-template-areas: "heading panel";
+	}
+	.auth-section:has(.auth-fact) {
+		grid-template-areas: "figure figure" "heading panel";
+	}
+}
+.auth-heading {
+	@apply flex max-w-xl flex-col gap-5;
+	grid-area: heading;
+}
+.auth-heading h1 {
+	@apply font-heading text-foreground text-4xl leading-tight font-medium tracking-tight text-balance outline-none sm:text-5xl;
+}
+.auth-heading p {
+	@apply text-muted-foreground max-w-md text-base leading-relaxed text-pretty sm:text-lg;
+}
+.auth-panel {
+	@apply border-border bg-card flex w-full max-w-md flex-col border lg:max-w-none;
+	grid-area: panel;
+}
+.auth-panel-body {
+	@apply flex flex-col gap-5 p-5 sm:p-6;
+}
+/* States with nothing to fill in: the actions stand on their own. */
+.auth-actions {
+	@apply flex w-full max-w-md flex-col gap-4 lg:max-w-none;
+	grid-area: panel;
+}
+.auth-actions-footnote {
+	@apply border-border text-muted-foreground border-t pt-4 text-xs leading-relaxed text-pretty;
+}
+.auth-back-link {
+	@apply text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center self-start text-sm underline underline-offset-4;
+}
+.auth-panel-footnote {
+	@apply border-border text-muted-foreground border-t px-5 py-4 text-xs leading-relaxed text-pretty sm:px-6;
+}
+
+/* A state's one true fact, at display scale over a hairline caption row. */
+.auth-fact {
+	@apply flex min-w-0 flex-col gap-4;
+	grid-area: figure;
+}
+.auth-fact-figure {
+	@apply font-heading flex items-baseline gap-[0.25em] text-5xl leading-none font-semibold tracking-[-0.03em] tabular-nums sm:text-7xl lg:text-8xl;
+}
+.auth-fact-text {
+	@apply font-heading text-foreground text-3xl leading-tight font-medium tracking-tight break-all sm:text-5xl;
+}
+.auth-fact-caption {
+	@apply border-border text-muted-foreground flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t pt-3 text-sm first-letter:uppercase;
+}
+.auth-fact-caption-end {
+	@apply inline-flex items-center gap-1.5;
+}
+
+/* The masked month total. The hidden digits sit a step below the
+   foreground so the title and the primary action keep the highest
+   contrast (DESIGN.md: Contrast Before Color); currency and separators
+   recede one step further. */
+.masked-total-currency {
+	@apply text-muted-foreground/60 text-[0.5em] font-medium;
+}
+.masked-total-digits {
+	@apply inline-flex items-baseline;
+}
+/* Each hidden digit is a block one tabular digit wide and cap-height tall,
+   sitting on the baseline, so the figure keeps its rhythm. */
+.masked-total-digit {
+	@apply bg-muted-foreground mx-[0.05em] inline-block h-[0.7em] w-[0.5em];
+}
+.masked-total-separator {
+	@apply text-muted-foreground/60;
+}
+@media (prefers-reduced-motion: no-preference) {
+	/* On load the hidden digits appear one by one. */
+	.masked-total-digit {
+		animation: masked-digit-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+		animation-delay: calc(0.08s + var(--digit-index) * 0.04s);
+	}
+	/* While a request runs (its submit button is disabled), they pulse in
+	   sequence like a counter that is still working. */
+	.auth-page:has(form button[type="submit"]:disabled) .masked-total-digit {
+		animation: masked-digit-busy 0.9s ease-in-out infinite;
+		animation-delay: calc(var(--digit-index) * 0.09s);
+	}
+}
+@keyframes masked-digit-in {
+	from {
+		opacity: 0;
+		translate: 0 0.12em;
+	}
+}
+@keyframes masked-digit-busy {
+	50% {
+		opacity: 0.25;
+	}
+}
+
+/* Same field contrast and focus treatment as the landing's forms. */
+.auth-page [data-slot="input"] {
+	border-color: var(--muted-foreground);
+}
+.auth-page [data-slot="input"][aria-invalid="true"] {
+	border-color: var(--destructive);
+}
+.auth-page :is(a, button, input):focus-visible {
+	outline: 2px solid var(--foreground);
+	outline-offset: 4px;
+}

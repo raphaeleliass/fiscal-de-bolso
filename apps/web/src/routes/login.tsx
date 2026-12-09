@@ -1,10 +1,24 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { AuthFact } from "@/components/auth-section/auth-fact";
+import {
+	AuthBackLink,
+	AuthSection,
+} from "@/components/auth-section/auth-section";
+import { MaskedMonthTotal } from "@/components/auth-section/masked-month-total";
+import { validateInvitation } from "@/components/auth-section/validate-invitation";
 import SignInForm from "@/components/sign-in-form";
 import SignUpForm from "@/components/sign-up-form";
+import { Button } from "@/components/ui/button";
 import { ENV } from "@/env.public";
-import { usePublicRouteMotion } from "@/lib/animation/use-public-route-motion";
 import { sessionQueryOptions } from "@/lib/session-query";
+
+const telegramBotUrl = ENV.VITE_TELEGRAM_BOT_USERNAME
+	? `https://t.me/${ENV.VITE_TELEGRAM_BOT_USERNAME.replace(/^@/, "")}`
+	: undefined;
+
+const newAccountNote =
+	"Novas contas precisam de convite e aprovação do administrador.";
 
 export const Route = createFileRoute("/login")({
 	component: RouteComponent,
@@ -20,82 +34,139 @@ function RouteComponent() {
 	const [invitation, setInvitation] = useState<
 		"loading" | "valid" | "invalid" | "error"
 	>("loading");
+	const [emailHint, setEmailHint] = useState<string>();
+	// Bumped by "Tentar novamente" to run the check again.
+	const [checkAttempt, setCheckAttempt] = useState(0);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: checkAttempt only re-triggers the check.
 	useEffect(() => {
 		if (!invite) return;
 		const controller = new AbortController();
-		fetch(`${ENV.VITE_SERVER_URL}/api/invitations/validate`, {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ token: invite }),
-			signal: controller.signal,
-		})
-			.then(async (response) => {
-				if (!response.ok) throw new Error();
-				const data = await response.json();
-				setInvitation(data.valid ? "valid" : "invalid");
+		setInvitation("loading");
+		validateInvitation(invite, controller.signal)
+			.then((check) => {
+				setInvitation(check.valid ? "valid" : "invalid");
+				if (check.valid) setEmailHint(check.emailHint);
 			})
 			.catch(() => {
 				if (!controller.signal.aborted) setInvitation("error");
 			});
 		return () => controller.abort();
-	}, [invite]);
-	if (invite && !showSignIn && invitation !== "valid")
+	}, [invite, checkAttempt]);
+	// The sign-up form shows while the invite is checked; only a failed
+	// check replaces it.
+	if (
+		invite &&
+		!showSignIn &&
+		(invitation === "invalid" || invitation === "error")
+	)
 		return (
-			<AuthPage>
-				<div role="status" className="flex flex-col gap-4">
-					<h1 className="font-heading text-xl">
-						{invitation === "loading"
-							? "Conferindo convite…"
-							: invitation === "invalid"
-								? "Convite inválido ou expirado"
-								: "Não foi possível conferir o convite"}
-					</h1>
-					<p className="text-muted-foreground text-sm">
-						{invitation === "invalid"
-							? "Responda à mensagem em que recebeu seu convite para pedir um novo."
-							: invitation === "error"
-								? "Confira sua conexão e recarregue a página para tentar novamente."
-								: "Aguarde um momento."}
-					</p>
-					<button
+			<AuthSection
+				stateKey={`invite-${invitation}`}
+				title={
+					invitation === "invalid"
+						? "Convite inválido ou expirado"
+						: "Não foi possível conferir o convite"
+				}
+				description={
+					invitation === "invalid"
+						? "Responda à mensagem em que recebeu seu convite para pedir um novo."
+						: "Confira sua conexão e tente novamente."
+				}
+				hasPanel={false}
+				footnote={newAccountNote}
+			>
+				{invitation === "error" && (
+					<Button
 						type="button"
+						size="lg"
+						onClick={() => setCheckAttempt((attempt) => attempt + 1)}
+						className="w-full"
+					>
+						Tentar novamente
+					</Button>
+				)}
+				{invitation === "invalid" ? (
+					// Login is the only way forward from a dead invite.
+					<Button
+						type="button"
+						size="lg"
 						onClick={() => setShowSignIn(true)}
-						className="underline"
+						className="w-full"
 					>
 						Voltar ao login
-					</button>
-				</div>
-			</AuthPage>
+					</Button>
+				) : (
+					<AuthBackLink onClick={() => setShowSignIn(true)} />
+				)}
+			</AuthSection>
 		);
 
-	return showSignIn ? (
-		<AuthPage>
-			<SignInForm
-				hasInvite={Boolean(invite)}
-				onSwitchToSignUp={() => setShowSignIn(false)}
-			/>
-		</AuthPage>
-	) : (
-		<AuthPage>
+	// Sign-up exists only behind an invite link; without one it's sign-in.
+	if (showSignIn || !invite)
+		return (
+			<AuthSection
+				stateKey="sign-in"
+				title="Entrar na conta"
+				description="Use seu e-mail e sua senha para ver as despesas que você mandou pelo Telegram."
+				fact={<MaskedMonthTotal />}
+				footnote={
+					<>
+						Novas contas precisam de convite e aprovação do administrador.
+						Recebeu um convite? Abra o link do e-mail. Ainda não tem?{" "}
+						<Link
+							to="/"
+							hash="lista-de-espera"
+							className="text-foreground underline underline-offset-4"
+						>
+							Entre na lista de espera
+						</Link>
+						.
+						{telegramBotUrl && (
+							// Someone who came here to log a gasto belongs in the bot.
+							<span className="mt-2 block">
+								Para registrar um gasto,{" "}
+								<a
+									href={telegramBotUrl}
+									target="_blank"
+									rel="noreferrer"
+									className="text-foreground underline underline-offset-4"
+								>
+									abra o bot no Telegram
+								</a>
+								.
+							</span>
+						)}
+					</>
+				}
+			>
+				<SignInForm
+					hasInvite={invitation === "valid"}
+					onSwitchToSignUp={() => setShowSignIn(false)}
+				/>
+			</AuthSection>
+		);
+
+	return (
+		<AuthSection
+			stateKey="sign-up"
+			title="Criar conta"
+			description="Preencha seus dados para aceitar o convite."
+			fact={
+				emailHint && (
+					<AuthFact
+						variant="text"
+						value={emailHint}
+						caption="Convite enviado para este e-mail"
+					/>
+				)
+			}
+			footnote={newAccountNote}
+		>
 			<SignUpForm
 				invite={invite}
+				emailHint={emailHint}
 				onSwitchToSignIn={() => setShowSignIn(true)}
 			/>
-		</AuthPage>
-	);
-}
-
-function AuthPage({ children }: { children: React.ReactNode }) {
-	const motionScope = usePublicRouteMotion();
-	return (
-		<main id="conteudo" ref={motionScope} className="min-h-0 overflow-y-auto">
-			<div className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center gap-6 px-5 py-8 sm:py-12">
-				{children}
-				<p className="text-muted-foreground text-center text-xs leading-relaxed">
-					Fiscal de Bolso. Novas contas precisam de convite e aprovação do
-					administrador.
-				</p>
-			</div>
-		</main>
+		</AuthSection>
 	);
 }
