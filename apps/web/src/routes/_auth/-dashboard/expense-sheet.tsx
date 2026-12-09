@@ -336,16 +336,18 @@ export function ExpenseSheet({
 					{navigationBlocker.status === "blocked" ? (
 						<InlineConfirm
 							question="Sair sem salvar as alterações desta despesa?"
+							tone="destructive"
 							confirmLabel="Descartar"
-							cancelLabel="Continuar editando"
+							cancelLabel="Voltar"
 							onConfirm={navigationBlocker.proceed}
 							onCancel={navigationBlocker.reset}
 						/>
 					) : status === "confirming-discard" ? (
 						<InlineConfirm
 							question="Descartar as alterações desta despesa?"
+							tone="destructive"
 							confirmLabel="Descartar"
-							cancelLabel="Continuar editando"
+							cancelLabel="Voltar"
 							onConfirm={onClose}
 							onCancel={() => setStatus("editing")}
 						/>
