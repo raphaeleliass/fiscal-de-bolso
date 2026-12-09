@@ -68,7 +68,8 @@ export function MonthHeader({
 				</div>
 				<p className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-sm">
 					<span>
-						{isCurrentMonth ? "Até agora" : "Mês fechado"} ·{" "}
+						{/* A past month needs no label; only the open one is partial. */}
+						{isCurrentMonth && "Até agora · "}
 						{countLabel(expenseCount, "lançamento", "lançamentos")}
 					</span>
 					{uncategorizedCount > 0 && (
