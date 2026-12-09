@@ -2,6 +2,7 @@ import { Input } from "@fiscal-de-bolso/ui/components/input";
 import { RiAddLine, RiCloseLine, RiSearchLine } from "@remixicon/react";
 import type { Ref, RefObject } from "react";
 import { Button } from "@/components/ui/button";
+import { useMediaQuery } from "./use-media-query";
 
 type LedgerToolbarProps = {
 	searchText: string;
@@ -20,6 +21,10 @@ export function LedgerToolbar({
 	isNewExpenseDisabled,
 	onNewExpense,
 }: LedgerToolbarProps) {
+	// Docked on phones, the button is the page's main action and gets the
+	// solid style; next to the search on wider screens it stays quiet.
+	const isWideScreen = useMediaQuery("(min-width: 640px)");
+
 	function handleSearchClear() {
 		onSearchTextChange("");
 		// Keep the person in the field so they can type the next search.
@@ -71,10 +76,10 @@ export function LedgerToolbar({
 				<Button
 					ref={newExpenseButtonRef}
 					size="lg"
-					variant="outline"
+					variant={isWideScreen ? "outline" : "default"}
 					disabled={isNewExpenseDisabled}
 					onClick={onNewExpense}
-					className="max-sm:bg-primary max-sm:text-primary-foreground max-sm:hover:bg-primary/80 w-full max-sm:border-transparent sm:w-auto"
+					className="w-full sm:w-auto"
 				>
 					<RiAddLine aria-hidden="true" />
 					Nova despesa
