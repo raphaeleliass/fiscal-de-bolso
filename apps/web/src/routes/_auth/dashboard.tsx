@@ -80,8 +80,9 @@ function AccountGate({
 			{accessStatus === "pending" && (
 				<div className="flex max-w-prose flex-col items-start gap-4">
 					<p>
-						Sua conta aguarda aprovação. Depois disso, você poderá conectar o
-						Telegram e ver suas despesas aqui.
+						Um administrador do Fiscal de Bolso precisa aprovar sua conta. Esta
+						página se atualiza quando você voltar a ela; depois da aprovação,
+						você poderá conectar o Telegram e ver suas despesas aqui.
 					</p>
 					<Button
 						size="lg"

@@ -163,12 +163,13 @@ export function TelegramConnection() {
 				</p>
 			) : canConfirm ? (
 				<p className="text-muted-foreground max-w-prose text-sm">
-					Confira a conta exibida e confirme a conexão. Depois, aguarde a
-					aprovação.
+					Confira se a conta acima é a sua e confirme. Depois, um administrador
+					aprova a conexão.
 				</p>
 			) : status === "confirmed" ? (
 				<p className="text-muted-foreground max-w-prose text-sm">
-					Você já confirmou a conta. O registro será liberado após a aprovação.
+					Aguardando um administrador aprovar a conexão. Esta página se atualiza
+					quando você voltar a ela; não é preciso fazer mais nada.
 				</p>
 			) : (
 				<p className="text-muted-foreground max-w-prose text-sm">

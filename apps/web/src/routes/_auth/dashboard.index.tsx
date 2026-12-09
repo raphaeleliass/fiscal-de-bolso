@@ -293,9 +293,17 @@ function LedgerPage() {
 						<EmptyHeader>
 							<EmptyTitle>Nenhuma despesa ainda</EmptyTitle>
 							<EmptyDescription>
-								{currentAccount?.telegram?.status === "approved"
-									? "Mande uma mensagem como 12,50 Café ao bot e ela aparece aqui."
-									: "Adicione a primeira em Nova despesa, ou conecte o Telegram acima para registrar pelo bot."}
+								{currentAccount?.telegram?.status === "approved" ? (
+									<>
+										Mande ao bot uma mensagem como{" "}
+										<code className="bg-muted text-foreground px-1.5 py-0.5 whitespace-nowrap">
+											12,50 Café
+										</code>{" "}
+										e ela aparece aqui.
+									</>
+								) : (
+									"Adicione a primeira em Nova despesa, ou conecte o Telegram acima para registrar pelo bot."
+								)}
 							</EmptyDescription>
 						</EmptyHeader>
 						<Button
