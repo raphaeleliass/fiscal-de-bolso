@@ -1,12 +1,12 @@
 import { Input } from "@fiscal-de-bolso/ui/components/input";
-import { RiAddLine, RiSearchLine } from "@remixicon/react";
-import type { Ref } from "react";
+import { RiAddLine, RiCloseLine, RiSearchLine } from "@remixicon/react";
+import type { Ref, RefObject } from "react";
 import { Button } from "@/components/ui/button";
 
 type LedgerToolbarProps = {
 	searchText: string;
 	onSearchTextChange: (searchText: string) => void;
-	searchInputRef: Ref<HTMLInputElement>;
+	searchInputRef: RefObject<HTMLInputElement | null>;
 	newExpenseButtonRef: Ref<HTMLButtonElement>;
 	isNewExpenseDisabled: boolean;
 	onNewExpense: () => void;
@@ -20,6 +20,12 @@ export function LedgerToolbar({
 	isNewExpenseDisabled,
 	onNewExpense,
 }: LedgerToolbarProps) {
+	function handleSearchClear() {
+		onSearchTextChange("");
+		// Keep the person in the field so they can type the next search.
+		searchInputRef.current?.focus();
+	}
+
 	return (
 		<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 			<div className="relative w-full sm:max-w-sm">
@@ -37,11 +43,24 @@ export function LedgerToolbar({
 					variant="comfortable"
 					placeholder="Buscar em todos os meses"
 					aria-keyshortcuts="/"
-					className="pr-10 pl-9"
+					// The browser's own clear control is replaced by the button below,
+					// which matches the field and has a proper touch target.
+					className="pr-11 pl-9 [&::-webkit-search-cancel-button]:appearance-none"
 					value={searchText}
 					onChange={(event) => onSearchTextChange(event.target.value)}
 				/>
-				{!searchText && (
+				{searchText ? (
+					<Button
+						type="button"
+						variant="ghost"
+						size="icon-lg"
+						aria-label="Apagar o texto da busca"
+						onClick={handleSearchClear}
+						className="text-muted-foreground absolute inset-y-0 right-1 my-auto"
+					>
+						<RiCloseLine aria-hidden="true" />
+					</Button>
+				) : (
 					<kbd className="border-border text-muted-foreground pointer-events-none absolute top-1/2 right-3 hidden -translate-y-1/2 border px-1.5 text-xs sm:block">
 						/
 					</kbd>
