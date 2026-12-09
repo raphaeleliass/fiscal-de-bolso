@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { useResource } from "@/lib/api";
 import { useAccount } from "./-dashboard/account-context";
 import { CategoryBreakdown } from "./-dashboard/category-breakdown";
+import { useDeferredDelete } from "./-dashboard/deferred-delete";
 import {
 	createSearchMatcher,
 	type Expense,
@@ -43,10 +44,6 @@ import {
 } from "./-dashboard/month";
 import { MonthHeader } from "./-dashboard/month-header";
 import { TelegramStatusStrip } from "./-dashboard/telegram-status-strip";
-import {
-	undoWindowMs,
-	useDeferredDelete,
-} from "./-dashboard/use-deferred-delete";
 import { useLedgerShortcuts } from "./-dashboard/use-ledger-shortcuts";
 
 type LedgerSearch = {
@@ -91,7 +88,11 @@ function LedgerPage() {
 	const newExpenseButtonRef = useRef<HTMLButtonElement>(null);
 	const searchInputRef = useRef<HTMLInputElement>(null);
 
-	const allExpenses = expenses.data ?? [];
+	const { hiddenExpenseIds, deleteWithUndo } = useDeferredDelete();
+	// A refetch can still return expenses whose deletion is pending or just sent.
+	const allExpenses = (expenses.data ?? []).filter(
+		({ id }) => !hiddenExpenseIds.has(id),
+	);
 	const currentMonthKey = monthKeyOf(new Date());
 	const monthKey =
 		search.mes && search.mes < currentMonthKey ? search.mes : currentMonthKey;
@@ -200,41 +201,8 @@ function LedgerPage() {
 		);
 	}
 
-	function restoreExpense(expense: Expense) {
-		expenses.setData((items) =>
-			[...(items ?? []).filter(({ id }) => id !== expense.id), expense].sort(
-				(first, second) =>
-					second.recordedAt.localeCompare(first.recordedAt) ||
-					second.id.localeCompare(first.id),
-			),
-		);
-	}
-
-	const { scheduleDelete, cancelDelete } = useDeferredDelete({
-		onDeleteFailed: (expense, errorMessage) => {
-			restoreExpense(expense);
-			toast.error(`Não foi possível excluir “${expense.description}”.`, {
-				description: errorMessage,
-			});
-		},
-	});
-
 	function handleExpenseDeleted(deletedExpense: Expense) {
-		expenses.setData((items) =>
-			items?.filter(({ id }) => id !== deletedExpense.id),
-		);
-		scheduleDelete(deletedExpense);
-		toast(`Despesa “${deletedExpense.description}” excluída.`, {
-			duration: undoWindowMs,
-			action: {
-				label: "Desfazer",
-				onClick: () => {
-					if (!cancelDelete(deletedExpense.id)) return;
-					restoreExpense(deletedExpense);
-					toast.success(`“${deletedExpense.description}” está de volta.`);
-				},
-			},
-		});
+		deleteWithUndo(deletedExpense);
 		setSheet((current) => ({
 			...current,
 			isOpen: false,

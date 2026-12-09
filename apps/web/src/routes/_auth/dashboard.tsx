@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { type CurrentAccount, isApprovedAdmin } from "@/lib/account";
 import { useResource } from "@/lib/api";
 import { AccountProvider } from "./-dashboard/account-context";
+import { DeferredDeleteProvider } from "./-dashboard/deferred-delete";
 import { AreaNav } from "./-shared/area-nav";
 
 export const Route = createFileRoute("/_auth/dashboard")({
@@ -49,11 +50,13 @@ function DashboardLayout() {
 		>
 			{currentAccount?.access.status === "approved" ? (
 				<AccountProvider value={account}>
-					<AreaNav
-						isAdmin={isApprovedAdmin(currentAccount)}
-						isTelegramConnected={telegramStatus === "approved"}
-					/>
-					<Outlet />
+					<DeferredDeleteProvider>
+						<AreaNav
+							isAdmin={isApprovedAdmin(currentAccount)}
+							isTelegramConnected={telegramStatus === "approved"}
+						/>
+						<Outlet />
+					</DeferredDeleteProvider>
 				</AccountProvider>
 			) : (
 				<AccountGate account={account} />
