@@ -303,7 +303,7 @@ function LedgerPage() {
 						</h1>
 						<LoadState
 							resource={expenses}
-							errorTitle="Não foi possível carregar suas despesas."
+							errorTitle="Não foi possível carregar suas despesas. Elas continuam guardadas."
 						/>
 					</section>
 				) : (
