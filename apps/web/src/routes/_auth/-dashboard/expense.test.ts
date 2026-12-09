@@ -6,7 +6,6 @@ import {
 	groupExpensesByDay,
 	parseAmountToCents,
 	suggestCategories,
-	summarizeMonth,
 } from "./expense";
 
 test("lê valores em formatos brasileiros e recusa o que não entende", () => {
@@ -52,20 +51,6 @@ test("agrupa por dia local com subtotal e rótulos Hoje/Ontem", () => {
 		],
 	);
 	assert.notEqual(days[2]?.label, "Hoje");
-});
-
-test("soma só o mês corrente", () => {
-	const today = new Date(2026, 11, 6);
-	const summary = summarizeMonth(
-		[
-			expenseAt(new Date(2026, 11, 2).toISOString(), 1000),
-			expenseAt(new Date(2026, 10, 30).toISOString(), 5000),
-		],
-		today,
-	);
-	assert.equal(summary.totalCents, 1000);
-	assert.equal(summary.expenseCount, 1);
-	assert.equal(summary.monthName, "dezembro");
 });
 
 test("lê data e hora dos campos e recusa datas impossíveis", () => {

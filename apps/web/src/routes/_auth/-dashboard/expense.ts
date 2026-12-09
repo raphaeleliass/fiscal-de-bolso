@@ -36,7 +36,6 @@ const fullDateTimeFormat = new Intl.DateTimeFormat("pt-BR", {
 	dateStyle: "full",
 	timeStyle: "short",
 });
-const monthNameFormat = new Intl.DateTimeFormat("pt-BR", { month: "long" });
 
 export const formatCurrency = (amountCents: number) =>
 	currencyFormat.format(amountCents / 100);
@@ -126,22 +125,6 @@ export function groupExpensesByDay(
 	return days;
 }
 
-export function summarizeMonth(expenses: Expense[], today = new Date()) {
-	let totalCents = 0;
-	let expenseCount = 0;
-	for (const expense of expenses) {
-		const recordedAt = new Date(expense.recordedAt);
-		if (
-			recordedAt.getFullYear() === today.getFullYear() &&
-			recordedAt.getMonth() === today.getMonth()
-		) {
-			totalCents += expense.amountCents;
-			expenseCount += 1;
-		}
-	}
-	return { monthName: monthNameFormat.format(today), totalCents, expenseCount };
-}
-
 // Mirrors expenseCategories in apps/server/src/modules/expenses/gemini.ts,
 // the list the bot classifies into. Keep both in sync.
 const botCategories = [
@@ -189,6 +172,10 @@ export const comparableText = (text: string) =>
 		.replace(/\s+/g, " ")
 		.trim()
 		.toLocaleLowerCase("pt-BR");
+
+// The bot saves expenses as "<bot id>:<chat id>:<message id>"; the web uses
+// 32 hex characters. Until there is a source column, the id tells them apart.
+export const isRecordedByBot = (expense: Expense) => expense.id.includes(":");
 
 export function matchesSearch(expense: Expense, normalizedQuery: string) {
 	if (!normalizedQuery) return true;

@@ -1,53 +1,92 @@
+import { RiTelegram2Line } from "@remixicon/react";
 import {
 	type Expense,
 	type ExpenseDay,
 	formatCurrency,
 	formatTime,
+	isRecordedByBot,
 } from "./expense";
+import { formatMonthYear, uncategorizedLabel } from "./month";
+import { QuickCategoryButton } from "./quick-category-button";
 
 type ExpenseLedgerProps = {
 	days: ExpenseDay[];
 	visibleCount: number;
+	/** Search results span months, so they get a heading per month. */
+	showMonthHeadings?: boolean;
+	categorySuggestions: string[];
 	onOpenExpense: (expense: Expense) => void;
+	onExpenseUpdated: (updatedExpense: Expense) => void;
 };
 
-// Rows are buttons so the whole line opens the editor; the amount column has
-// a fixed width so long descriptions never push values out of alignment.
+const dayMonthKey = (day: ExpenseDay) => day.dayKey.slice(0, 7);
+
 export function ExpenseLedger({
 	days,
 	visibleCount,
+	showMonthHeadings = false,
+	categorySuggestions,
 	onOpenExpense,
+	onExpenseUpdated,
 }: ExpenseLedgerProps) {
+	const monthTotals = new Map<string, number>();
+	for (const day of days)
+		monthTotals.set(
+			dayMonthKey(day),
+			(monthTotals.get(dayMonthKey(day)) ?? 0) + day.totalCents,
+		);
+
 	let remainingRows = visibleCount;
 	return (
 		<div className="flex flex-col">
-			{days.map((day) => {
+			{days.map((day, dayIndex) => {
 				if (remainingRows <= 0) return null;
 				const dayExpenses = day.expenses.slice(0, remainingRows);
 				remainingRows -= dayExpenses.length;
+				const monthKey = dayMonthKey(day);
+				const startsMonth =
+					showMonthHeadings &&
+					(dayIndex === 0 || dayMonthKey(days[dayIndex - 1]) !== monthKey);
 				return (
 					<section
 						key={day.dayKey}
 						aria-labelledby={`day-${day.dayKey}`}
 						className="flex flex-col"
 					>
+						{startsMonth && (
+							<p
+								className={`border-foreground font-heading flex items-baseline justify-between gap-4 border-b px-1 pb-2 text-sm font-semibold ${dayIndex === 0 ? "" : "pt-8"}`}
+							>
+								<span>{formatMonthYear(monthKey)}</span>
+								<span className="tabular-nums">
+									{formatCurrency(monthTotals.get(monthKey) ?? 0)}
+								</span>
+							</p>
+						)}
 						<h2
 							id={`day-${day.dayKey}`}
-							className="bg-background border-border sticky top-0 z-10 flex items-baseline justify-between gap-4 border-b px-1 py-2"
+							className="bg-background border-border sticky top-0 z-20 flex items-baseline justify-between gap-4 border-b px-1 py-2"
 						>
 							<span className="font-heading text-muted-foreground text-xs font-medium tracking-widest uppercase">
 								{day.label}
 							</span>
-							<span className="text-muted-foreground text-sm tabular-nums">
-								<span className="sr-only">Total do dia: </span>
-								{formatCurrency(day.totalCents)}
-							</span>
+							{/* A one-entry day would repeat the row's own amount. */}
+							{day.expenses.length > 1 && (
+								<span className="text-muted-foreground text-sm tabular-nums">
+									<span className="sr-only">Total do dia: </span>
+									{formatCurrency(day.totalCents)}
+								</span>
+							)}
 						</h2>
 						<ul className="divide-border divide-y">
 							{dayExpenses.map((expense) => (
-								<li key={expense.id}>
-									<LedgerRow expense={expense} onOpen={onOpenExpense} />
-								</li>
+								<LedgerRow
+									key={expense.id}
+									expense={expense}
+									categorySuggestions={categorySuggestions}
+									onOpen={onOpenExpense}
+									onExpenseUpdated={onExpenseUpdated}
+								/>
 							))}
 						</ul>
 					</section>
@@ -59,36 +98,76 @@ export function ExpenseLedger({
 
 type LedgerRowProps = {
 	expense: Expense;
+	categorySuggestions: string[];
 	onOpen: (expense: Expense) => void;
+	onExpenseUpdated: (updatedExpense: Expense) => void;
 };
 
-function LedgerRow({ expense, onOpen }: LedgerRowProps) {
+// The whole line opens the editor through a button stretched under the
+// content; the "Sem categoria" cell sits above it as its own control. The
+// amount column has a fixed width so long descriptions never shift values.
+function LedgerRow({
+	expense,
+	categorySuggestions,
+	onOpen,
+	onExpenseUpdated,
+}: LedgerRowProps) {
+	const isFromBot = isRecordedByBot(expense);
+	const time = formatTime(expense.recordedAt);
+	const accessibleName = [
+		expense.description,
+		formatCurrency(expense.amountCents),
+		expense.category ?? uncategorizedLabel.toLowerCase(),
+		isFromBot ? `${time}, pelo Telegram` : time,
+	].join(", ");
+
 	return (
-		<button
-			type="button"
-			data-expense-row={expense.id}
-			onClick={() => onOpen(expense)}
-			className="hover:bg-muted/60 focus-visible:outline-foreground grid min-h-14 w-full grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-0.5 px-1 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 sm:grid-cols-[3.5rem_minmax(0,1fr)_minmax(0,11rem)_8.5rem]"
-		>
-			<span className="text-muted-foreground order-3 text-xs tabular-nums sm:order-none sm:text-sm">
-				<time dateTime={expense.recordedAt}>
-					{formatTime(expense.recordedAt)}
-				</time>
-				<span className="sm:hidden">
-					{" · "}
-					{expense.category ?? "Sem categoria"}
-				</span>
-			</span>
-			<span className="order-1 line-clamp-2 text-sm font-medium wrap-anywhere sm:order-none sm:truncate">
+		<li className="has-[[data-expense-row]:hover]:bg-muted/60 relative grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-0.5 px-1 py-3 sm:min-h-11 sm:grid-cols-[3.5rem_minmax(0,1fr)_minmax(0,11rem)_8.5rem] sm:py-2">
+			<button
+				type="button"
+				data-expense-row={expense.id}
+				aria-label={`${accessibleName}. Editar despesa`}
+				title={expense.description}
+				onClick={() => onOpen(expense)}
+				className="focus-visible:outline-foreground absolute inset-0 focus-visible:outline-2 focus-visible:-outline-offset-2"
+			/>
+			<span
+				aria-hidden="true"
+				className="pointer-events-none relative order-1 line-clamp-2 text-sm font-medium wrap-anywhere sm:order-none sm:col-start-2 sm:row-start-1 sm:truncate"
+			>
 				{expense.description}
 			</span>
-			<span className="text-muted-foreground hidden truncate text-sm sm:block">
-				{expense.category ?? "Sem categoria"}
-			</span>
-			<span className="order-2 text-right text-sm font-semibold tabular-nums sm:order-none">
+			<span
+				aria-hidden="true"
+				className="pointer-events-none relative order-2 text-right text-sm font-semibold tabular-nums sm:order-none sm:col-start-4 sm:row-start-1"
+			>
 				{formatCurrency(expense.amountCents)}
 			</span>
-			<span className="sr-only">. Editar despesa</span>
-		</button>
+			<span className="text-muted-foreground order-3 col-span-2 flex min-w-0 items-baseline gap-x-2 text-xs sm:contents sm:text-sm">
+				<span
+					aria-hidden="true"
+					className="pointer-events-none relative inline-flex items-center gap-1.5 tabular-nums sm:col-start-1 sm:row-start-1"
+				>
+					<time dateTime={expense.recordedAt}>{time}</time>
+					{isFromBot && <RiTelegram2Line className="size-3.5" />}
+				</span>
+				<span aria-hidden="true" className="pointer-events-none sm:hidden">
+					·
+				</span>
+				<span className="flex min-w-0 sm:col-start-3 sm:row-start-1">
+					{expense.category ? (
+						<span aria-hidden="true" className="pointer-events-none relative">
+							{expense.category}
+						</span>
+					) : (
+						<QuickCategoryButton
+							expense={expense}
+							suggestions={categorySuggestions}
+							onCategorized={onExpenseUpdated}
+						/>
+					)}
+				</span>
+			</span>
+		</li>
 	);
 }

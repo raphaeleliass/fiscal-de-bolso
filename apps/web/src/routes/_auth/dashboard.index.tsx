@@ -4,15 +4,14 @@ import {
 	EmptyHeader,
 	EmptyTitle,
 } from "@fiscal-de-bolso/ui/components/empty";
-import { Input } from "@fiscal-de-bolso/ui/components/input";
-import { RiAddLine, RiSearchLine } from "@remixicon/react";
-import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { LoadState } from "@/components/load-state";
 import { Button } from "@/components/ui/button";
 import { useResource } from "@/lib/api";
 import { useAccount } from "./-dashboard/account-context";
+import { CategoryBreakdown } from "./-dashboard/category-breakdown";
 import {
 	type Expense,
 	groupExpensesByDay,
@@ -21,11 +20,47 @@ import {
 } from "./-dashboard/expense";
 import { ExpenseLedger } from "./-dashboard/expense-ledger";
 import { ExpenseSheet } from "./-dashboard/expense-sheet";
-import { MonthSummary } from "./-dashboard/month-summary";
+import { LedgerSkeleton } from "./-dashboard/ledger-skeleton";
+import { LedgerToolbar } from "./-dashboard/ledger-toolbar";
+import {
+	filteredLabel,
+	ListSummary,
+	resultsLabel,
+} from "./-dashboard/list-summary";
+import {
+	expensesInMonth,
+	formatMonthName,
+	formatMonthYear,
+	isMonthKey,
+	type MonthKey,
+	matchesCategoryFilter,
+	monthKeyOf,
+	monthsWithExpenses,
+	shiftMonth,
+	sumCents,
+	totalsByCategory,
+	uncategorizedLabel,
+} from "./-dashboard/month";
+import { MonthHeader } from "./-dashboard/month-header";
 import { TelegramStatusStrip } from "./-dashboard/telegram-status-strip";
+import { useLedgerShortcuts } from "./-dashboard/use-ledger-shortcuts";
+
+type LedgerSearch = {
+	/** "YYYY-MM"; absent means the current month. */
+	mes?: MonthKey;
+	/** A category name, or "Sem categoria" for uncategorized expenses. */
+	categoria?: string;
+};
 
 export const Route = createFileRoute("/_auth/dashboard/")({
 	component: LedgerPage,
+	validateSearch: (search: Record<string, unknown>): LedgerSearch => ({
+		mes: isMonthKey(search.mes) ? search.mes : undefined,
+		categoria:
+			typeof search.categoria === "string" && search.categoria.trim()
+				? search.categoria
+				: undefined,
+	}),
 });
 
 const pageSize = 50;
@@ -41,6 +76,8 @@ type SheetState = {
 function LedgerPage() {
 	const account = useAccount();
 	const expenses = useResource<Expense[]>("/api/expenses");
+	const search = Route.useSearch();
+	const navigate = useNavigate({ from: Route.fullPath });
 	const [searchText, setSearchText] = useState("");
 	const [visibleCount, setVisibleCount] = useState(pageSize);
 	const [sheet, setSheet] = useState<SheetState>({
@@ -50,16 +87,57 @@ function LedgerPage() {
 	const newExpenseButtonRef = useRef<HTMLButtonElement>(null);
 	const searchInputRef = useRef<HTMLInputElement>(null);
 
-	useFocusSearchShortcut(searchInputRef);
-
 	const allExpenses = expenses.data ?? [];
+	const currentMonthKey = monthKeyOf(new Date());
+	const monthKey =
+		search.mes && search.mes < currentMonthKey ? search.mes : currentMonthKey;
+	const isCurrentMonth = monthKey === currentMonthKey;
+	const knownMonths = monthsWithExpenses(allExpenses);
+	const earliestMonthKey = knownMonths.at(-1);
+	const canGoBack =
+		earliestMonthKey !== undefined && monthKey > earliestMonthKey;
+
+	const monthExpenses = expensesInMonth(allExpenses, monthKey);
+	const monthTotalCents = sumCents(monthExpenses);
+	const categoryTotals = totalsByCategory(monthExpenses);
+	const uncategorizedCount =
+		categoryTotals.find(({ category }) => category === null)?.expenseCount ?? 0;
+
 	const normalizedQuery = searchText.trim().toLocaleLowerCase("pt-BR");
-	const matchingExpenses = allExpenses.filter((expense) =>
-		matchesSearch(expense, normalizedQuery),
-	);
-	const days = groupExpensesByDay(matchingExpenses);
+	const isSearching = normalizedQuery !== "";
+	const listedExpenses = isSearching
+		? allExpenses.filter((expense) => matchesSearch(expense, normalizedQuery))
+		: monthExpenses.filter((expense) =>
+				matchesCategoryFilter(expense, search.categoria),
+			);
+	const days = groupExpensesByDay(listedExpenses);
+	const categorySuggestions = suggestCategories(allExpenses);
 	const hasExpenses = allExpenses.length > 0;
 	const currentAccount = account.data;
+
+	function handleMonthChange(monthOffset: number) {
+		const nextMonthKey = shiftMonth(monthKey, monthOffset);
+		if (nextMonthKey > currentMonthKey) return;
+		if (earliestMonthKey === undefined || nextMonthKey < earliestMonthKey)
+			return;
+		setVisibleCount(pageSize);
+		void navigate({
+			search: (current) => ({
+				...current,
+				mes: nextMonthKey === currentMonthKey ? undefined : nextMonthKey,
+			}),
+		});
+	}
+
+	function handleSelectCategory(category: string | undefined) {
+		setVisibleCount(pageSize);
+		void navigate({
+			search: (current) => ({ ...current, categoria: category }),
+			replace: true,
+		});
+	}
+
+	useLedgerShortcuts({ searchInputRef, onMonthChange: handleMonthChange });
 
 	function handleOpenExpense(expense: Expense) {
 		setSheet((current) => ({
@@ -82,20 +160,31 @@ function LedgerPage() {
 		setSheet((current) => ({ ...current, isOpen: false }));
 	}
 
-	function handleExpenseSaved(savedExpense: Expense, wasNew: boolean) {
+	function replaceExpense(updatedExpense: Expense) {
 		expenses.setData((items) =>
-			wasNew
-				? [
-						savedExpense,
-						...(items ?? []).filter(({ id }) => id !== savedExpense.id),
-					]
-				: items?.map((item) =>
-						item.id === savedExpense.id ? savedExpense : item,
-					),
+			items?.map((item) =>
+				item.id === updatedExpense.id ? updatedExpense : item,
+			),
 		);
+	}
+
+	function handleExpenseSaved(savedExpense: Expense, wasNew: boolean) {
+		if (wasNew)
+			expenses.setData((items) => [
+				savedExpense,
+				...(items ?? []).filter(({ id }) => id !== savedExpense.id),
+			]);
+		else replaceExpense(savedExpense);
 		if (wasNew) setSearchText("");
 		toast.success(wasNew ? "Despesa adicionada." : "Despesa atualizada.");
 		handleSheetClose();
+	}
+
+	function handleQuickCategorized(updatedExpense: Expense) {
+		replaceExpense(updatedExpense);
+		toast.success(
+			`“${updatedExpense.description}” agora está em ${updatedExpense.category}.`,
+		);
 	}
 
 	function handleExpenseDeleted(deletedExpense: Expense) {
@@ -120,59 +209,39 @@ function LedgerPage() {
 		return newExpenseButtonRef.current;
 	}
 
+	const toolbar = (
+		<LedgerToolbar
+			searchText={searchText}
+			onSearchTextChange={(nextSearchText) => {
+				setSearchText(nextSearchText);
+				setVisibleCount(pageSize);
+			}}
+			searchInputRef={searchInputRef}
+			newExpenseButtonRef={newExpenseButtonRef}
+			isNewExpenseDisabled={expenses.data === undefined}
+			onNewExpense={handleOpenNewExpense}
+		/>
+	);
+
 	return (
 		<>
-			<header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-				<h1 className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">
-					Despesas
-				</h1>
-				{hasExpenses && <MonthSummary expenses={allExpenses} />}
-			</header>
-
-			{currentAccount && <TelegramStatusStrip account={currentAccount} />}
-
-			<section aria-label="Lançamentos" className="flex flex-col gap-4">
-				<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-					{hasExpenses && (
-						<div className="relative w-full sm:max-w-sm">
-							<label htmlFor="expense-search" className="sr-only">
-								Buscar despesas
-							</label>
-							<RiSearchLine
-								aria-hidden="true"
-								className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-							/>
-							<Input
-								ref={searchInputRef}
-								id="expense-search"
-								type="search"
-								variant="comfortable"
-								placeholder="Descrição, categoria ou valor"
-								aria-keyshortcuts="/"
-								className="pl-9"
-								value={searchText}
-								onChange={(event) => {
-									setSearchText(event.target.value);
-									setVisibleCount(pageSize);
-								}}
-							/>
-						</div>
-					)}
-					<Button
-						ref={newExpenseButtonRef}
-						size="lg"
-						variant={hasExpenses ? "outline" : "default"}
-						disabled={expenses.loading && !hasExpenses}
-						onClick={handleOpenNewExpense}
-					>
-						<RiAddLine aria-hidden="true" />
-						Nova despesa
-					</Button>
-				</div>
-
-				<LoadState resource={expenses} skeletonRows={4} />
-
-				{expenses.data && !hasExpenses && (
+			{expenses.data === undefined ? (
+				expenses.error ? (
+					<section className="flex flex-col gap-4">
+						<h1 className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">
+							Despesas
+						</h1>
+						<LoadState resource={expenses} />
+					</section>
+				) : (
+					<LedgerSkeleton />
+				)
+			) : !hasExpenses ? (
+				<section className="flex flex-col gap-6">
+					<h1 className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">
+						Despesas
+					</h1>
+					{currentAccount && <TelegramStatusStrip account={currentAccount} />}
 					<Empty className="border-border border">
 						<EmptyHeader>
 							<EmptyTitle>Nenhuma despesa ainda</EmptyTitle>
@@ -182,40 +251,106 @@ function LedgerPage() {
 									: "Adicione a primeira em Nova despesa, ou conecte o Telegram acima para registrar pelo bot."}
 							</EmptyDescription>
 						</EmptyHeader>
+						<Button
+							ref={newExpenseButtonRef}
+							size="lg"
+							onClick={handleOpenNewExpense}
+						>
+							Nova despesa
+						</Button>
 					</Empty>
-				)}
-
-				{normalizedQuery && hasExpenses && matchingExpenses.length === 0 && (
-					<p role="status" className="text-muted-foreground text-sm">
-						Nenhuma despesa corresponde a “{searchText.trim()}”.
-					</p>
-				)}
-
-				{matchingExpenses.length > 0 && (
-					<ExpenseLedger
-						days={days}
-						visibleCount={visibleCount}
-						onOpenExpense={handleOpenExpense}
+				</section>
+			) : (
+				<>
+					<MonthHeader
+						monthKey={monthKey}
+						isCurrentMonth={isCurrentMonth}
+						canGoBack={canGoBack}
+						totalCents={monthTotalCents}
+						expenseCount={monthExpenses.length}
+						uncategorizedCount={uncategorizedCount}
+						isUncategorizedFiltered={search.categoria === uncategorizedLabel}
+						onMonthChange={handleMonthChange}
+						onShowUncategorized={() =>
+							handleSelectCategory(
+								search.categoria === uncategorizedLabel
+									? undefined
+									: uncategorizedLabel,
+							)
+						}
 					/>
-				)}
 
-				{matchingExpenses.length > visibleCount && (
-					<Button
-						size="lg"
-						variant="outline"
-						className="self-start"
-						onClick={() => setVisibleCount(visibleCount + pageSize)}
-					>
-						Carregar mais
-					</Button>
-				)}
-			</section>
+					{currentAccount && <TelegramStatusStrip account={currentAccount} />}
+
+					{!isSearching && (
+						<CategoryBreakdown
+							totals={categoryTotals}
+							monthTotalCents={monthTotalCents}
+							selectedCategory={search.categoria}
+							onSelectCategory={handleSelectCategory}
+						/>
+					)}
+
+					<section aria-label="Lançamentos" className="flex flex-col gap-4">
+						{toolbar}
+
+						{isSearching ? (
+							<ListSummary
+								label={resultsLabel(listedExpenses.length)}
+								totalCents={sumCents(listedExpenses)}
+								clearLabel="Limpar busca"
+								onClear={() => {
+									setSearchText("");
+									searchInputRef.current?.focus();
+								}}
+							/>
+						) : (
+							search.categoria && (
+								<ListSummary
+									label={filteredLabel(search.categoria, listedExpenses.length)}
+									totalCents={sumCents(listedExpenses)}
+									clearLabel="Ver todas"
+									onClear={() => handleSelectCategory(undefined)}
+								/>
+							)
+						)}
+
+						{!isSearching && monthExpenses.length === 0 && (
+							<EmptyMonth monthKey={monthKey} latestMonthKey={knownMonths[0]} />
+						)}
+
+						{listedExpenses.length > 0 && (
+							<ExpenseLedger
+								days={days}
+								visibleCount={visibleCount}
+								showMonthHeadings={isSearching}
+								categorySuggestions={categorySuggestions}
+								onOpenExpense={handleOpenExpense}
+								onExpenseUpdated={handleQuickCategorized}
+							/>
+						)}
+
+						{listedExpenses.length > visibleCount && (
+							<Button
+								size="lg"
+								variant="outline"
+								className="self-start"
+								onClick={() => setVisibleCount(visibleCount + pageSize)}
+							>
+								Carregar mais
+							</Button>
+						)}
+					</section>
+					{/* Keeps the last rows clear of the docked phone button. */}
+					<div aria-hidden="true" className="h-16 sm:hidden" />
+				</>
+			)}
 
 			<ExpenseSheet
 				key={sheet.session}
 				isOpen={sheet.isOpen}
 				expense={sheet.expense}
-				categorySuggestions={suggestCategories(allExpenses)}
+				categorySuggestions={categorySuggestions}
 				onClose={handleSheetClose}
 				onSaved={handleExpenseSaved}
 				onDeleted={handleExpenseDeleted}
@@ -225,22 +360,24 @@ function LedgerPage() {
 	);
 }
 
-// "/" jumps to search, unless the person is already typing somewhere.
-function useFocusSearchShortcut(
-	searchInputRef: React.RefObject<HTMLInputElement | null>,
-) {
-	useEffect(() => {
-		function handleKeyDown(event: KeyboardEvent) {
-			if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey)
-				return;
-			const target = event.target as HTMLElement | null;
-			if (target?.closest("input, textarea, select, [contenteditable='true']"))
-				return;
-			if (!searchInputRef.current) return;
-			event.preventDefault();
-			searchInputRef.current.focus();
-		}
-		document.addEventListener("keydown", handleKeyDown);
-		return () => document.removeEventListener("keydown", handleKeyDown);
-	}, [searchInputRef]);
+type EmptyMonthProps = { monthKey: MonthKey; latestMonthKey?: MonthKey };
+
+function EmptyMonth({ monthKey, latestMonthKey }: EmptyMonthProps) {
+	return (
+		<p className="text-muted-foreground border-border border px-4 py-6 text-sm">
+			Nenhuma despesa em {formatMonthName(monthKey)}.
+			{latestMonthKey && latestMonthKey !== monthKey && (
+				<>
+					{" "}
+					<Link
+						to="/dashboard"
+						search={(current) => ({ ...current, mes: latestMonthKey })}
+						className="text-foreground underline underline-offset-4"
+					>
+						Ir para {formatMonthYear(latestMonthKey).toLowerCase()}
+					</Link>
+				</>
+			)}
+		</p>
+	);
 }
