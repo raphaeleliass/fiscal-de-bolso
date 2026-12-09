@@ -31,7 +31,10 @@ function AdminPage() {
 				<LoadState resource={account} skeletonRows={3} />
 			) : isApprovedAdmin(account.data) ? (
 				<>
-					<AreaNav isAdmin />
+					<AreaNav
+						isAdmin
+						isTelegramConnected={account.data.telegram?.status === "approved"}
+					/>
 					<AdminWorkspace />
 				</>
 			) : (

@@ -1,46 +1,17 @@
-import { RiArrowRightUpLine, RiTelegram2Line } from "@remixicon/react";
 import { Link } from "@tanstack/react-router";
 import { buttonVariants } from "@/components/ui/button";
-import {
-	type CurrentAccount,
-	telegramIdentity,
-	telegramStatusLabel,
-} from "@/lib/account";
+import { type CurrentAccount, telegramStatusLabel } from "@/lib/account";
 
 type TelegramStatusStripProps = { account: CurrentAccount };
 
-// On the ledger, Telegram is either a one-line status (connected) or the one
-// thing to set up first (not connected). The full flow lives on its own page.
+// Until Telegram is connected, setting it up is the one thing to do first.
+// The full flow lives on its own page.
 export function TelegramStatusStrip({ account }: TelegramStatusStripProps) {
 	const link = account.telegram;
 
-	if (link?.status === "approved")
-		return (
-			<p className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-				<span className="inline-flex items-center gap-2">
-					<RiTelegram2Line aria-hidden="true" className="size-4" />
-					Telegram conectado
-					{telegramIdentity(link) && ` · ${telegramIdentity(link)}`}
-				</span>
-				{account.telegramBotUrl && (
-					<a
-						href={account.telegramBotUrl}
-						target="_blank"
-						rel="noreferrer"
-						className="text-foreground inline-flex min-h-11 items-center gap-1 underline underline-offset-4"
-					>
-						Abrir bot
-						<RiArrowRightUpLine aria-hidden="true" className="size-4" />
-					</a>
-				)}
-				<Link
-					to="/dashboard/telegram"
-					className="text-foreground inline-flex min-h-11 items-center underline underline-offset-4"
-				>
-					Gerenciar
-				</Link>
-			</p>
-		);
+	// Once connected, the Telegram tab carries the status; the ledger keeps its
+	// space for the expenses.
+	if (link?.status === "approved") return null;
 
 	const isWaiting =
 		link?.status === "awaiting_confirmation" || link?.status === "confirmed";

@@ -1,11 +1,12 @@
+import { RiCheckLine } from "@remixicon/react";
 import { Link } from "@tanstack/react-router";
 
-type AreaNavProps = { isAdmin: boolean };
+type AreaNavProps = { isAdmin: boolean; isTelegramConnected?: boolean };
 
 const areaLinkClassName =
 	"text-muted-foreground aria-[current=page]:text-foreground inline-flex min-h-11 items-center border-b-2 border-transparent text-sm aria-[current=page]:border-foreground hover:text-foreground";
 
-export function AreaNav({ isAdmin }: AreaNavProps) {
+export function AreaNav({ isAdmin, isTelegramConnected }: AreaNavProps) {
 	return (
 		<nav
 			aria-label="Áreas do painel"
@@ -18,8 +19,14 @@ export function AreaNav({ isAdmin }: AreaNavProps) {
 			>
 				Despesas
 			</Link>
-			<Link to="/dashboard/telegram" className={areaLinkClassName}>
+			<Link to="/dashboard/telegram" className={`${areaLinkClassName} gap-1.5`}>
 				Telegram
+				{isTelegramConnected && (
+					<>
+						<RiCheckLine aria-hidden="true" className="size-4" />
+						<span className="sr-only">(conectado)</span>
+					</>
+				)}
 			</Link>
 			{isAdmin && (
 				<Link to="/admin" className={areaLinkClassName}>
