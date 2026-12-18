@@ -17,8 +17,7 @@ export type AuthConfig = {
 export function createAuth(
 	env: AuthConfig,
 	database: Database,
-	desktopOrigins: readonly string[] = [],
-	sendResetPassword?: (email: string, url: string) => Promise<void>,
+	sendResetPassword?: (email: string, url: string) => void,
 ) {
 	const localHttp =
 		env.NODE_ENV === "development" &&
@@ -69,15 +68,25 @@ export function createAuth(
 							)
 							.limit(1);
 						if (!accepted) return;
-						await database.insert(userAccess).values({
-							userId: created.id,
-							role: accepted.role,
-							status: accepted.role === "admin" ? "approved" : "pending",
-						});
-						await database
-							.update(invitation)
-							.set({ acceptedAt: new Date() })
-							.where(eq(invitation.id, accepted.id));
+						try {
+							await database.batch([
+								database.insert(userAccess).values({
+									userId: created.id,
+									role: accepted.role,
+									status: accepted.role === "admin" ? "approved" : "pending",
+								}),
+								database
+									.update(invitation)
+									.set({ acceptedAt: new Date() })
+									.where(eq(invitation.id, accepted.id)),
+							]);
+						} catch (error) {
+							// A user without access could neither enter nor sign up again.
+							await database
+								.delete(schema.user)
+								.where(eq(schema.user.id, created.id));
+							throw error;
+						}
 					},
 				},
 			},
@@ -86,17 +95,20 @@ export function createAuth(
 			provider: "pg",
 			schema,
 		}),
-		trustedOrigins: [...getTrustedOrigins(env), ...desktopOrigins],
+		trustedOrigins: getTrustedOrigins(env),
 		emailAndPassword: {
 			enabled: true,
 			revokeSessionsOnPasswordReset: true,
 			sendResetPassword: sendResetPassword
-				? ({ user, url }) => sendResetPassword(user.email, url)
+				? async ({ user, url }) => sendResetPassword(user.email, url)
 				: undefined,
 		},
 		secret: env.BETTER_AUTH_SECRET,
 		baseURL: env.BETTER_AUTH_URL,
+		rateLimit: { storage: "database" },
 		advanced: {
+			// Reads a session and its user in one query instead of two.
+			database: { joins: true },
 			useSecureCookies: !localHttp,
 			defaultCookieAttributes: {
 				sameSite: localHttp ? "lax" : "none",
