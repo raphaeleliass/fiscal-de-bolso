@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="apps/web/public/brand/icone-192.png" alt="Símbolo do Fiscal de Bolso" width="80" height="80" />
+  <img src="apps/web/public/icon-192.png" alt="Símbolo do Fiscal de Bolso" width="80" height="80" />
 </p>
 
 <h1 align="center">Fiscal de Bolso</h1>
