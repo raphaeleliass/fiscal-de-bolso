@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <title>Fiscal de Bolso</title>
-  <path fill="#0a0b0c" d="M0 0h32v32H0z"/>
-  <path fill="#fafbfb" d="M4 10h4v13h11l4-4v-3l4-4v9l-6 6H4zM13 9l4 4 9-9 3 3-12 12-7-7z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><title>Fiscal de Bolso</title><rect width="100" height="100" rx="22" fill="#0A0A0A"/><g transform="translate(50 50) scale(0.66) translate(-56 -44)" fill="#FAFAFA"><path d="M26 18H48A34 34 0 0 0 82 52V54A36 36 0 0 1 10 54V34A16 16 0 0 1 26 18Z"/><circle cx="82" cy="18" r="20"/></g></svg>
