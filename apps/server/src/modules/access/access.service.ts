@@ -26,6 +26,13 @@ export async function requireUser(headers: Headers) {
 	return { session, access };
 }
 
+export async function requireApprovedUser(headers: Headers) {
+	const current = await requireUser(headers);
+	if (current.access.status !== "approved")
+		throw new HTTPException(403, { message: "Conta sem acesso aprovado" });
+	return current;
+}
+
 export async function requireAdmin(headers: Headers) {
 	const current = await requireUser(headers);
 	if (current.access.role !== "admin" || current.access.status !== "approved") {
@@ -119,7 +126,7 @@ export async function updateUserStatus(
 				expectedStatus ? eq(userAccess.status, expectedStatus) : undefined,
 			),
 		)
-		.returning();
+		.returning({ userId: userAccess.userId, status: userAccess.status });
 	if (!updated && expectedStatus)
 		throw new HTTPException(409, {
 			message: "O acesso mudou. Atualize a lista e tente novamente.",
@@ -201,7 +208,7 @@ export async function receiveTelegramStart(
 				isNull(telegramLink.telegramUserId),
 			),
 		)
-		.returning();
+		.returning({ id: telegramLink.id, status: telegramLink.status });
 	return Boolean(link);
 }
 
@@ -217,7 +224,7 @@ export async function confirmTelegramLink(userId: string, id: string) {
 				gt(telegramLink.expiresAt, new Date()),
 			),
 		)
-		.returning();
+		.returning({ id: telegramLink.id, status: telegramLink.status });
 	if (!link)
 		throw new HTTPException(404, {
 			message: "Vínculo expirado ou não encontrado",
@@ -264,7 +271,7 @@ export async function updateTelegramStatus(
 		.update(telegramLink)
 		.set({ status })
 		.where(and(eq(telegramLink.id, id), eq(telegramLink.status, "confirmed")))
-		.returning();
+		.returning({ id: telegramLink.id, status: telegramLink.status });
 	if (!updated)
 		throw new HTTPException(404, {
 			message: "Vínculo pendente não encontrado",

@@ -11,6 +11,7 @@ import {
 	listTelegramLinks,
 	listUsers,
 	requireAdmin,
+	requireApprovedUser,
 	requireUser,
 	revokeTelegramLink,
 	updateTelegramStatus,
@@ -53,6 +54,14 @@ const expenseInput = z.object({
 	recordedAt: recordedAtInput.optional(),
 });
 
+const expenseColumns = {
+	id: expense.id,
+	description: expense.description,
+	category: expense.category,
+	amountCents: expense.amountCents,
+	recordedAt: expense.recordedAt,
+};
+
 export function registerAccessRoutes(app: OpenAPIHono) {
 	app.openapi(
 		createRoute({
@@ -61,12 +70,10 @@ export function registerAccessRoutes(app: OpenAPIHono) {
 			responses: { 200: { description: "Despesas da conta" } },
 		}),
 		async (c) => {
-			const { session, access } = await requireUser(c.req.raw.headers);
-			if (access.status !== "approved")
-				throw new HTTPException(403, { message: "Conta sem acesso aprovado" });
+			const { session } = await requireApprovedUser(c.req.raw.headers);
 			return c.json(
 				await db
-					.select()
+					.select(expenseColumns)
 					.from(expense)
 					.where(eq(expense.userId, session.user.id))
 					.orderBy(desc(expense.recordedAt), desc(expense.id)),
@@ -92,9 +99,7 @@ export function registerAccessRoutes(app: OpenAPIHono) {
 			responses: { 201: { description: "Despesa criada" } },
 		}),
 		async (c) => {
-			const { session, access } = await requireUser(c.req.raw.headers);
-			if (access.status !== "approved")
-				throw new HTTPException(403, { message: "Conta sem acesso aprovado" });
+			const { session } = await requireApprovedUser(c.req.raw.headers);
 			const { id, category, recordedAt, ...fields } = c.req.valid("json");
 			const [created] = await db
 				.insert(expense)
@@ -106,10 +111,10 @@ export function registerAccessRoutes(app: OpenAPIHono) {
 					recordedAt: recordedAt ? new Date(recordedAt) : new Date(),
 				})
 				.onConflictDoNothing()
-				.returning();
+				.returning(expenseColumns);
 			if (created) return c.json(created, 201);
 			const [existing] = await db
-				.select()
+				.select(expenseColumns)
 				.from(expense)
 				.where(and(eq(expense.id, id), eq(expense.userId, session.user.id)))
 				.limit(1);
@@ -138,9 +143,7 @@ export function registerAccessRoutes(app: OpenAPIHono) {
 			responses: { 200: { description: "Despesa atualizada" } },
 		}),
 		async (c) => {
-			const { session, access } = await requireUser(c.req.raw.headers);
-			if (access.status !== "approved")
-				throw new HTTPException(403, { message: "Conta sem acesso aprovado" });
+			const { session } = await requireApprovedUser(c.req.raw.headers);
 			const { category, recordedAt, ...fields } = c.req.valid("json");
 			const [updated] = await db
 				.update(expense)
@@ -155,7 +158,7 @@ export function registerAccessRoutes(app: OpenAPIHono) {
 						eq(expense.userId, session.user.id),
 					),
 				)
-				.returning();
+				.returning(expenseColumns);
 			if (!updated)
 				throw new HTTPException(404, { message: "Despesa não encontrada" });
 			return c.json(updated);
@@ -170,9 +173,7 @@ export function registerAccessRoutes(app: OpenAPIHono) {
 			responses: { 200: { description: "Despesa excluída" } },
 		}),
 		async (c) => {
-			const { session, access } = await requireUser(c.req.raw.headers);
-			if (access.status !== "approved")
-				throw new HTTPException(403, { message: "Conta sem acesso aprovado" });
+			const { session } = await requireApprovedUser(c.req.raw.headers);
 			await db
 				.delete(expense)
 				.where(

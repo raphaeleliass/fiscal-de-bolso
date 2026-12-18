@@ -1,10 +1,9 @@
+import { hashInvitationToken } from "@fiscal-de-bolso/auth";
 import { createRoute, type OpenAPIHono } from "@hono/zod-openapi";
-import { HTTPException } from "hono/http-exception";
 import { sendEmail } from "../email";
 import { emailTemplate } from "../email-template";
 import { ENV } from "../env.server";
 import { requireAdmin } from "../modules/access/access.service";
-import { WaitlistController } from "../modules/waitlist/waitlist.controller";
 import { WaitlistRepository } from "../modules/waitlist/waitlist.repository";
 import {
 	waitlistInput,
@@ -12,52 +11,52 @@ import {
 	waitlistRemovalRequestInput,
 } from "../modules/waitlist/waitlist.schema";
 import { WaitlistService } from "../modules/waitlist/waitlist.service";
+import { isWithinLimit } from "../request-limit";
+import { runInBackground } from "../run-in-background";
 import { db } from "../services";
 
 const oneHourMs = 60 * 60 * 1000;
+// Anyone can trigger these e-mails, so they get a small share of the sending
+// quota that invitations and password resets depend on.
+const maxRemovalEmailsPerDay = 30;
 
-async function sendRemovalLink(email: string, removalUrl: string) {
-	if (!ENV.RESEND_API_KEY || !ENV.EMAIL_FROM) {
-		throw new HTTPException(503, {
-			message: "Envio de e-mail não configurado",
-		});
-	}
+async function sendRemovalEmail(email: string, removalUrl: string) {
+	const canSend = await isWithinLimit(
+		"removal-email",
+		maxRemovalEmailsPerDay,
+		24 * oneHourMs,
+	);
+	if (!canSend) throw new Error("Teto diário de e-mails de remoção atingido");
 	// Resend drops repeated sends with the same idempotency key, so the same
 	// address gets at most one removal email per hour, however often the form
-	// is submitted for it.
+	// is submitted for it. Hashed because the key is capped at 256 characters.
 	const currentHour = Math.floor(Date.now() / oneHourMs);
-	try {
-		await sendEmail(
-			email,
-			"Remover seu e-mail da lista de espera do Fiscal de Bolso",
-			`Recebemos um pedido para remover este e-mail da lista de espera. Abra este link em até 24 horas para confirmar: ${removalUrl}\n\nSe não foi você, ignore este e-mail; nada será removido.`,
-			`waitlist-removal:${email}:${currentHour}`,
-			emailTemplate({
-				eyebrow: "PRIVACIDADE",
-				title: "Remover da lista de espera.",
-				message:
-					"Recebemos um pedido para remover este e-mail da lista de espera do Fiscal de Bolso. Confirme pelo link abaixo.",
-				button: "Confirmar remoção",
-				url: removalUrl,
-				note: "Este link expira em 24 horas. Se você não fez esse pedido, ignore este e-mail; nada será removido.",
-			}),
-		);
-	} catch (error) {
-		console.error(error);
-		throw new HTTPException(502, {
-			message: "Não foi possível enviar o e-mail de remoção",
-		});
-	}
+	await sendEmail(
+		email,
+		"Remover seu e-mail da lista de espera do Fiscal de Bolso",
+		`Recebemos um pedido para remover este e-mail da lista de espera. Abra este link em até 24 horas para confirmar: ${removalUrl}\n\nSe não foi você, ignore este e-mail; nada será removido.`,
+		`waitlist-removal:${await hashInvitationToken(email)}:${currentHour}`,
+		emailTemplate({
+			eyebrow: "PRIVACIDADE",
+			title: "Remover da lista de espera.",
+			message:
+				"Recebemos um pedido para remover este e-mail da lista de espera do Fiscal de Bolso. Confirme pelo link abaixo.",
+			button: "Confirmar remoção",
+			url: removalUrl,
+			note: "Este link expira em 24 horas. Se você não fez esse pedido, ignore este e-mail; nada será removido.",
+		}),
+	);
 }
 
 const repository = new WaitlistRepository(db);
-const controller = new WaitlistController(
-	new WaitlistService(repository, {
-		signingSecret: ENV.BETTER_AUTH_SECRET,
-		webOrigin: ENV.CORS_ORIGIN,
-		sendRemovalLink,
-	}),
-);
+const service = new WaitlistService(repository, {
+	signingSecret: ENV.BETTER_AUTH_SECRET,
+	webOrigin: ENV.CORS_ORIGIN,
+	// In the background, so neither a failure nor the delay reveals that the
+	// address is on the list.
+	sendRemovalLink: async (email, removalUrl) =>
+		runInBackground(sendRemovalEmail(email, removalUrl)),
+});
 
 export function registerWaitlistRoutes(app: OpenAPIHono) {
 	app.openapi(
@@ -69,7 +68,10 @@ export function registerWaitlistRoutes(app: OpenAPIHono) {
 			},
 			responses: { 200: { description: "Inscrição recebida" } },
 		}),
-		(c) => controller.create(c.req.valid("json").email, c),
+		async (c) => {
+			await service.create(c.req.valid("json").email);
+			return c.json({ ok: true });
+		},
 	);
 	app.openapi(
 		createRoute({
@@ -89,7 +91,10 @@ export function registerWaitlistRoutes(app: OpenAPIHono) {
 				},
 			},
 		}),
-		(c) => controller.requestRemoval(c.req.valid("json").email, c),
+		async (c) => {
+			await service.requestRemoval(c.req.valid("json").email);
+			return c.json({ ok: true });
+		},
 	);
 	app.openapi(
 		createRoute({
@@ -107,7 +112,10 @@ export function registerWaitlistRoutes(app: OpenAPIHono) {
 				400: { description: "Link de remoção inválido ou expirado" },
 			},
 		}),
-		(c) => controller.confirmRemoval(c.req.valid("json"), c),
+		async (c) => {
+			await service.confirmRemoval(c.req.valid("json"));
+			return c.json({ ok: true });
+		},
 	);
 	app.openapi(
 		createRoute({

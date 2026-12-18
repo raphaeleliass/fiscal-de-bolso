@@ -1,19 +1,26 @@
-import { getTrustedOrigins } from "@fiscal-de-bolso/auth";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { Scalar } from "@scalar/hono-api-reference";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
-import { ENV } from "./env.server";
 import { errorMiddleware } from "./middlewares/error.middleware";
+import {
+	requireTrustedOrigin,
+	trustedOrigins,
+} from "./middlewares/origin.middleware";
+import { limitByIp } from "./middlewares/rate-limit.middleware";
 import { validationHook } from "./middlewares/validation.middleware";
 import { handleTelegramWebhook } from "./modules/telegram/bot";
 import { registerRoutes } from "./routes";
 import { auth } from "./services";
 
 const app = new OpenAPIHono({ defaultHook: validationHook });
-const trustedOrigins = getTrustedOrigins(ENV);
 
-app.use(logger());
+// Password reset links carry their token in the path.
+app.use(
+	logger((line) =>
+		console.log(line.replace(/(\/reset-password\/)[^?\s]+/u, "$1[oculto]")),
+	),
+);
 app.use(
 	"/*",
 	cors({
@@ -27,24 +34,9 @@ app.use(
 app.on(["POST", "GET"], "/api/auth/*", async (c) => auth.handler(c.req.raw));
 app.post("/api/telegram/webhook", handleTelegramWebhook);
 
-app.use("/api/admin/*", async (c, next) => {
-	const origin = c.req.header("Origin");
-	if (origin && !trustedOrigins.includes(origin))
-		return c.json({ error: "Origem não permitida" }, 403);
-	await next();
-});
-app.use("/api/expenses/*", async (c, next) => {
-	const origin = c.req.header("Origin");
-	if (origin && !trustedOrigins.includes(origin))
-		return c.json({ error: "Origem não permitida" }, 403);
-	await next();
-});
-app.use("/api/telegram/link*", async (c, next) => {
-	const origin = c.req.header("Origin");
-	if (origin && !trustedOrigins.includes(origin))
-		return c.json({ error: "Origem não permitida" }, 403);
-	await next();
-});
+for (const path of ["/api/admin/*", "/api/expenses/*", "/api/telegram/link*"])
+	app.use(path, requireTrustedOrigin);
+app.use("/api/waitlist/*", limitByIp);
 
 app.onError(errorMiddleware);
 registerRoutes(app);

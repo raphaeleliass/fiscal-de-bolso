@@ -120,3 +120,22 @@ test("remove o e-mail com link válido e recusa assinatura falsa", async () => {
 	});
 	assert.equal(emails.has("pessoa@exemplo.com"), false);
 });
+
+test("pedidos na mesma hora geram o mesmo link", async () => {
+	const { repository } = createRepository(["pessoa@exemplo.com"]);
+	const removalUrls: string[] = [];
+	let currentTime = fixedNow;
+	const service = new WaitlistService(repository, {
+		signingSecret,
+		webOrigin: "https://fiscal.exemplo.com",
+		sendRemovalLink: async (_email, removalUrl) => {
+			removalUrls.push(removalUrl);
+		},
+		now: () => currentTime,
+	});
+	await service.requestRemoval("pessoa@exemplo.com");
+	currentTime += 59 * 60 * 1000;
+	await service.requestRemoval("pessoa@exemplo.com");
+	assert.equal(removalUrls.length, 2);
+	assert.equal(removalUrls[0], removalUrls[1]);
+});

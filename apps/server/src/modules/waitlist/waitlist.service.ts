@@ -14,6 +14,8 @@ export type WaitlistRemovalOptions = {
 	now?: () => number;
 };
 
+const oneHourMs = 60 * 60 * 1000;
+
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 export class WaitlistService {
@@ -33,7 +35,10 @@ export class WaitlistService {
 		const normalizedEmail = normalizeEmail(email);
 		if (!(await this.repository.exists(normalizedEmail))) return;
 		const now = removal.now?.() ?? Date.now();
-		const expiresAt = now + removalLinkLifetimeMs;
+		// Rounded down to the hour so repeated requests produce the same e-mail:
+		// Resend refuses an idempotency key reused with different content.
+		const currentHourStart = Math.floor(now / oneHourMs) * oneHourMs;
+		const expiresAt = currentHourStart + removalLinkLifetimeMs;
 		const signature = await createRemovalSignature(
 			removal.signingSecret,
 			normalizedEmail,

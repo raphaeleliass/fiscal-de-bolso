@@ -12,6 +12,7 @@ export async function sendEmail(
 	}
 	const response = await fetch("https://api.resend.com/emails", {
 		method: "POST",
+		signal: AbortSignal.timeout(10_000),
 		headers: {
 			Authorization: `Bearer ${ENV.RESEND_API_KEY}`,
 			"Content-Type": "application/json",
