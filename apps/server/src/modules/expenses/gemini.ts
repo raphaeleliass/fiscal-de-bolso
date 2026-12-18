@@ -41,6 +41,10 @@ Use uma categoria da lista. "Alimentação" é refeição pronta ou restaurante;
 // instead of failing the person's message.
 const models = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"] as const;
 
+// Both models in a row plus the audio download must fit in the webhook's 20 s,
+// or Telegram resends the message and it is processed twice.
+const requestTimeoutMs = 5_000;
+
 class GeminiUnavailableError extends Error {}
 
 function isRetriableStatus(status: number) {
@@ -54,7 +58,7 @@ async function requestGemini(model: string, key: string, body: string) {
 			`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
 			{
 				method: "POST",
-				signal: AbortSignal.timeout(8_000),
+				signal: AbortSignal.timeout(requestTimeoutMs),
 				headers: { "content-type": "application/json", "x-goog-api-key": key },
 				body,
 			},

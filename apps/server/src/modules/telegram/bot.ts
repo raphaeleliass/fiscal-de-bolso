@@ -32,7 +32,9 @@ type NewDraftEntry = Pick<
 	"amountCents" | "description" | "category"
 >;
 
-const bot = ENV.TELEGRAM_BOT_TOKEN ? new Bot(ENV.TELEGRAM_BOT_TOKEN) : null;
+export const bot = ENV.TELEGRAM_BOT_TOKEN
+	? new Bot(ENV.TELEGRAM_BOT_TOKEN)
+	: null;
 
 bot?.command("start", async (ctx) => {
 	if (ctx.chat.type !== "private" || !ctx.from) return;
@@ -75,7 +77,7 @@ async function findExistingDraft(draftId: string, userId: string) {
 	const existingExpense = await db
 		.select({ id: expense.id })
 		.from(expense)
-		.where(eq(expense.id, draftId))
+		.where(and(eq(expense.id, draftId), eq(expense.userId, userId)))
 		.limit(1);
 	if (existingExpense.length) return { isAlreadySaved: true, draft: null };
 	const [draft] = await db
@@ -251,6 +253,7 @@ async function getCallbackUserId(ctx: BotContext) {
 }
 
 const expiredDraftMessage = "Lançamento expirado ou já resolvido.";
+const savedExpenseMessage = "Despesa registrada no Fiscal de Bolso.";
 
 bot?.callbackQuery(/^expense:(categories|back):([\d:]+)$/u, async (ctx) => {
 	const userId = await getCallbackUserId(ctx);
@@ -327,7 +330,7 @@ bot?.callbackQuery(/^expense:(save|cancel):([\d:]+)$/u, async (ctx) => {
 			ON CONFLICT (id) DO NOTHING
 			RETURNING id
 		`);
-		if (saved.rows.length) result = "Despesa registrada no Fiscal de Bolso.";
+		if (saved.rows.length) result = savedExpenseMessage;
 	} else {
 		const cancelled = await db
 			.delete(expenseDraft)
@@ -341,7 +344,15 @@ bot?.callbackQuery(/^expense:(save|cancel):([\d:]+)$/u, async (ctx) => {
 			.returning({ id: expenseDraft.id });
 		if (cancelled.length) result = "Lançamento cancelado.";
 	}
-	await ctx.answerCallbackQuery({ text: result });
+	// A second press, or Telegram resending the first, finds no draft because
+	// the expense is already saved; saying it expired would invite a duplicate.
+	if (
+		result === expiredDraftMessage &&
+		(await findExistingDraft(id, userId)).isAlreadySaved
+	)
+		result = savedExpenseMessage;
+	// The work is done; failing here would only make Telegram resend the press.
+	await ctx.answerCallbackQuery({ text: result }).catch(() => {});
 	await ctx.editMessageText(result).catch(() => {});
 });
 
