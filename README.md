@@ -28,7 +28,11 @@ substitui o webhook anterior do mesmo bot. Ao encerrar o comando, o túnel fecha
 
 Documentação da API: `http://localhost:3000/reference` (Scalar) e `http://localhost:3000/openapi.json` (OpenAPI). As rotas geradas pelo Better Auth não entram automaticamente nessa especificação.
 
-Os arquivos `apps/server/.env`, `apps/web/.env` e `packages/db/.env` são locais e ignorados pelo Git. O backend precisa de `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `CORS_ORIGIN` e `DATABASE_URL`; o frontend precisa de `VITE_SERVER_URL`; o pacote de banco precisa de `DATABASE_URL` para os comandos Drizzle. Os esquemas `.env.schema` descrevem os valores. Use `pnpm db:generate` para gerar migrações e `pnpm db:migrate` para aplicá-las. As tabelas iniciais de autenticação já foram criadas no Neon.
+Os arquivos `apps/server/.env`, `apps/web/.env` e `packages/db/.env` são locais e ignorados pelo Git. O backend precisa de `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `CORS_ORIGIN` e `DATABASE_URL`; o frontend precisa de `VITE_SERVER_URL`; o pacote de banco precisa de `DATABASE_URL` para os comandos Drizzle. Os esquemas `.env.schema` descrevem os valores. Use `pnpm db:generate` para gerar migrações e `pnpm db:migrate` para aplicá-las. Num banco vazio, as migrações criam tudo, inclusive as tabelas do Better Auth.
+
+## Testes
+
+`pnpm test` roda os testes do backend com um Postgres em memória e credenciais falsas; nenhum teste acessa o Neon, o Telegram ou o Resend.
 
 ## Deploy
 
@@ -51,8 +55,8 @@ Para o bot, configure `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` e um `TELEGR
 
 Defina `GEMINI_API_KEY` em `apps/server/.env` para sugerir uma categoria por
 texto e interpretar uma despesa por áudio. Teste com `12,50 Café` ou uma
-mensagem de voz de até 60 segundos. Áudios geram um rascunho que expira em 15
+mensagem de voz de até 10 segundos. Áudios geram um rascunho que expira em 15
 minutos. A confirmação exige a migração da tabela `expense_draft`. Se a
 classificação por texto estiver indisponível, a despesa fica sem categoria.
 
-As migrações de acesso pressupõem as tabelas iniciais do Better Auth já existentes, como nesta instalação. A primeira migração cria `waitlist`; as seguintes criam convites, aprovações e vínculos Telegram.
+Aplique as migrações **antes** de cada deploy do backend. O login depende da tabela `rate_limit`, e os formulários públicos, da `request_limit`.
