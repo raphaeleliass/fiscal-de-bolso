@@ -6,18 +6,19 @@
 		"./*": "./src/*.ts"
 	},
 	"scripts": {
-		"check-types": "tsc --noEmit"
+		"check-types": "tsc --noEmit",
+		"test": "node --import tsx --test 'src/**/*.test.ts'"
 	},
 	"dependencies": {
-		"@fiscal-de-bolso/db": "workspace:*",
 		"@better-auth/core": "1.7.22",
 		"@better-auth/drizzle-adapter": "1.7.22",
+		"@fiscal-de-bolso/db": "workspace:*",
 		"better-auth": "catalog:",
-		"drizzle-orm": "catalog:",
-		"zod": "catalog:"
+		"drizzle-orm": "catalog:"
 	},
 	"devDependencies": {
 		"@fiscal-de-bolso/config": "workspace:*",
+		"tsx": "^4.23.15",
 		"typescript": "catalog:"
 	}
 }

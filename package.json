@@ -21,7 +21,8 @@
 		"auth:generate": "cd apps/server && pnpm run auth:generate",
 		"check": "biome check --write .",
 		"prepare": "husky",
-		"deploy:web": "turbo run deploy -F web"
+		"deploy:web": "turbo run deploy -F web",
+		"test": "turbo run test"
 	},
 	"dependencies": {
 		"zod": "catalog:"
