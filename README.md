@@ -1,83 +1,61 @@
-<p align="center">
-  <img src="apps/web/public/fiscal-de-bolso-logo-192.png" alt="Símbolo do Fiscal de Bolso" width="80" height="80" />
-</p>
+# Fiscal de Bolso
 
-<h1 align="center">Fiscal de Bolso</h1>
+<img src="apps/web/public/fiscal-de-bolso-logo-192.png" alt="Símbolo do Fiscal de Bolso" width="80" height="80" />
 
-<p align="center">Controle de despesas pessoais integrado ao Telegram.</p>
+Registre suas despesas pelo Telegram e acompanhe seus gastos em um painel web, pelo celular ou computador.
 
-O Fiscal de Bolso é uma aplicação full stack que simplifica o registro de despesas do dia a dia. A pessoa informa o gasto por texto ou áudio em uma conversa com o bot do Telegram, confirma o lançamento e acompanha suas despesas em um painel web.
+**[Acessar o Fiscal de Bolso](https://fdb.raphaelelias.dev)** · [Bot do Telegram](https://t.me/FiscalDeBolsoBot)
 
-O projeto está em desenvolvimento, com acesso por convite e lista de espera.
-
-## Funcionalidades
-
-- Registro de despesas pelo Telegram, com confirmação antes de salvar.
-- Interpretação de mensagens de voz de até 10 segundos e sugestão de categorias com Google Gemini.
-- Painel web responsivo para consultar, pesquisar, filtrar, categorizar, editar e excluir despesas.
-- Acompanhamento mensal dos gastos e distribuição por categoria.
-- Cadastro por convite, aprovação de contas e vínculo seguro com o Telegram.
-- Lista de espera com remoção voluntária por link enviado por e-mail.
-- Recuperação de senha e revogação das sessões anteriores após a redefinição.
+O aplicativo está em desenvolvimento e funciona com acesso por convite. É possível solicitar acesso pela lista de espera do site.
 
 ## Como funciona
 
-```mermaid
-flowchart LR
-    U[Usuário] --> T[Bot do Telegram]
-    U --> W[Painel web]
-    T --> A[API Hono]
-    W --> A
-    A --> G[Google Gemini]
-    A --> D[(PostgreSQL)]
-    A --> E[Resend]
-```
+1. Envie uma mensagem como `12,50 Café` ao bot do Telegram ou grave um áudio de até 10 segundos.
+2. Confira o valor, a descrição e a categoria sugerida. Confirme, ajuste a categoria ou cancele o lançamento.
+3. Acompanhe os gastos no painel web, com totais mensais, distribuição por categoria e histórico de despesas.
 
-O bot recebe, por exemplo, a mensagem `12,50 Café` e prepara um rascunho com valor, descrição e categoria. O usuário pode alterar a categoria, confirmar ou cancelar. Os rascunhos expiram em 15 minutos e as despesas confirmadas ficam disponíveis no painel web.
+Os rascunhos expiram em 15 minutos. As despesas confirmadas ficam disponíveis no painel, onde podem ser pesquisadas, filtradas, editadas ou excluídas.
 
-### Decisões técnicas
+## Funcionalidades
 
-- Valores monetários são armazenados em centavos inteiros para preservar a precisão dos lançamentos.
-- A confirmação de uma despesa do Telegram é idempotente, evitando duplicatas quando uma interação é reenviada.
-- Os limites de requisições e de tentativas de autenticação são persistidos no banco, permitindo seu funcionamento entre instâncias serverless.
-- O envio de e-mails é processado em segundo plano e a API limita os dados retornados ao cliente.
-- Os testes de integração executam migrações reais em um PostgreSQL em memória, com serviços externos simulados.
+- Registro de gastos por texto e áudio no Telegram.
+- Interpretação de mensagens de voz e sugestão de categorias com Google Gemini.
+- Organização das despesas com filtros, pesquisa e resumo mensal.
+- Cadastro por convite, aprovação de contas e vínculo seguro com o Telegram.
+- Lista de espera e recuperação de senha por e-mail.
 
 ## Tecnologias
 
-| Camada | Tecnologias |
-| --- | --- |
-| Frontend | React, Vite, TanStack Router, TanStack Query, Tailwind CSS, shadcn/ui |
-| Backend | Node.js, TypeScript, Hono, Zod, OpenAPI, Scalar |
-| Autenticação | Better Auth |
-| Banco de dados | PostgreSQL (Neon), Drizzle ORM |
-| Integrações | Telegram Bot API (grammY), Google Gemini, Resend |
-| Ferramentas | pnpm, Turborepo, Biome, Varlock, PGlite |
-| Hospedagem | Cloudflare Workers (frontend), Vercel (backend) |
+| Camada         | Tecnologias                                                            |
+| -------------- | ---------------------------------------------------------------------- |
+| Web            | React, Vite, TanStack Router, TanStack Query, Tailwind CSS e shadcn/ui |
+| API            | Node.js, TypeScript, Hono, Zod, OpenAPI e Scalar                       |
+| Autenticação   | Better Auth                                                            |
+| Banco          | PostgreSQL (Neon) e Drizzle ORM                                        |
+| Integrações    | Telegram (grammY), Google Gemini e Resend                              |
+| Infraestrutura | Cloudflare Workers e Vercel                                            |
+| Ferramentas    | pnpm, Turborepo, Biome, Varlock e PGlite                               |
 
-## Estrutura do repositório
+O frontend e o bot se comunicam com a mesma API. Os valores são armazenados em centavos inteiros, as confirmações de despesas são idempotentes e os limites de requisições são persistidos no banco de dados.
+
+## Estrutura do projeto
 
 ```text
 apps/
-  web/        Interface web e painel de despesas
-  server/     API HTTP, bot do Telegram e serviços de negócio
+  web/       Interface web e painel de despesas
+  server/    API, bot do Telegram e serviços de negócio
 packages/
-  auth/       Configuração e regras de autenticação
-  db/         Schemas, conexão e migrações do banco
-  config/     Configurações TypeScript compartilhadas
-  ui/         Componentes de interface reutilizáveis
+  auth/      Autenticação e controle de acesso
+  db/        Conexão, schemas e migrações
+  config/    Configurações TypeScript compartilhadas
+  ui/        Componentes de interface
 ```
 
 ## Desenvolvimento local
 
-### Pré-requisitos
+### 1. Instalação
 
-- Node.js 24 e pnpm 11.6.0.
-- Uma conexão PostgreSQL no Neon destinada ao desenvolvimento.
-- Conta no Resend para os fluxos de convite e recuperação de senha.
-- Bot de desenvolvimento do Telegram, chave do Gemini e ngrok para testar a integração do bot.
-
-### 1. Instalar e configurar
+Requer Node.js 24, pnpm 11.6.0 e um banco PostgreSQL de desenvolvimento.
 
 ```bash
 git clone https://github.com/raphaeleliass/fiscal-de-bolso.git
@@ -85,58 +63,55 @@ cd fiscal-de-bolso
 pnpm install
 ```
 
-Crie os arquivos locais abaixo. Os schemas `.env.schema` de cada workspace definem as variáveis disponíveis.
+### 2. Variáveis de ambiente
 
-`apps/server/.env`
+Crie os arquivos `.env` abaixo. Consulte os arquivos `.env.schema` para conhecer todos os valores aceitos.
+
+**`apps/server/.env`**
 
 ```dotenv
 NODE_ENV=development
 BETTER_AUTH_SECRET=<segredo-aleatorio-com-pelo-menos-32-caracteres>
 BETTER_AUTH_URL=http://localhost:3000
 CORS_ORIGIN=http://localhost:3001
-DATABASE_URL=<url-de-conexao-do-neon>
+DATABASE_URL=<url-do-postgresql>
 ```
 
-`apps/web/.env`
+**`apps/web/.env`**
 
 ```dotenv
 VITE_SERVER_URL=http://localhost:3000
 ```
 
-`packages/db/.env`
+**`packages/db/.env`**
 
 ```dotenv
-DATABASE_URL=<url-de-conexao-do-neon>
+DATABASE_URL=<url-do-postgresql>
 ```
 
-Use o mesmo banco de desenvolvimento no backend e no pacote de banco. Para habilitar integrações, configure as variáveis opcionais no backend.
+Use o mesmo banco de desenvolvimento nos dois workspaces que acessam o PostgreSQL. Para habilitar as integrações, configure também as variáveis do backend.
 
-| Variável | Finalidade |
-| --- | --- |
-| `RESEND_API_KEY`, `EMAIL_FROM` | Envio de convites, redefinição de senha e links de remoção da lista de espera |
-| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` | Identificação do bot e autenticação do webhook |
-| `GEMINI_API_KEY` | Interpretação de áudio e sugestão de categorias |
-| `DEV_ORIGIN` | Origem adicional permitida para testes pela rede local |
+| Variáveis                                                                | Finalidade                                                               |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `RESEND_API_KEY`, `EMAIL_FROM`                                           | Convites, recuperação de senha e lista de espera                         |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` | Bot e autenticação do webhook. O segredo deve ter ao menos 32 caracteres |
+| `GEMINI_API_KEY`                                                         | Áudio e sugestão de categorias                                           |
+| `DEV_ORIGIN`                                                             | Origem adicional para desenvolvimento pela rede local                    |
 
-O frontend também aceita `VITE_TELEGRAM_BOT_USERNAME`, sem `@`, para exibir um link para o bot. Os arquivos `.env` locais são ignorados pelo Git.
+O frontend aceita `VITE_TELEGRAM_BOT_USERNAME` (sem `@`) para mostrar o link do bot.
 
-### 2. Preparar o banco
+### 3. Banco e primeiro acesso
 
 ```bash
 pnpm db:migrate
-```
-
-As migrações criam as tabelas do Better Auth e do aplicativo, inclusive em um banco vazio. Para criar o primeiro administrador, configure o Resend com um domínio de envio verificado e execute:
-
-```bash
 pnpm --filter server bootstrap:admin admin@example.com
 ```
 
-O comando envia um convite inicial e só funciona antes de existir um administrador.
+O segundo comando exige Resend configurado com um domínio de envio verificado. Ele envia o convite inicial e funciona enquanto não houver um administrador.
 
-### 3. Executar
+### 4. Executar o projeto
 
-Para desenvolver a interface e a API sem ngrok, abra dois terminais:
+Abra dois terminais para iniciar a interface e a API.
 
 ```bash
 pnpm dev:web
@@ -146,36 +121,34 @@ pnpm dev:web
 pnpm --filter server exec tsx watch src/dev.ts
 ```
 
-| Serviço | Endereço local |
-| --- | --- |
-| Frontend | [localhost:3001](http://localhost:3001) |
-| API | [localhost:3000](http://localhost:3000) |
-| Documentação da API | [localhost:3000/reference](http://localhost:3000/reference) |
-| Especificação OpenAPI | [localhost:3000/openapi.json](http://localhost:3000/openapi.json) |
+- [Interface web](http://localhost:3001)
+- [API](http://localhost:3000)
+- [Documentação da API](http://localhost:3000/reference)
+- [Especificação OpenAPI](http://localhost:3000/openapi.json)
 
-Para desenvolver com o bot, instale e autentique o ngrok, configure as variáveis do Telegram e execute `pnpm dev`. O comando abre um túnel HTTPS e registra automaticamente o webhook. Utilize um bot exclusivo para desenvolvimento, pois o registro substitui o webhook anterior do mesmo bot.
-
-O Vite encaminha as chamadas `/api` ao backend durante o desenvolvimento. Para acessar o aplicativo de outro dispositivo na mesma rede, configure `DEV_ORIGIN` com a origem de acesso ao frontend.
+Para testar o Telegram, configure as credenciais de um bot exclusivo de desenvolvimento, instale e autentique o ngrok e execute `pnpm dev`. O comando abre um túnel HTTPS e registra o webhook automaticamente, substituindo o webhook anterior daquele bot.
 
 ## Testes e qualidade
 
 ```bash
-pnpm test           # Testes de autenticação e backend
-pnpm check-types    # Verificação de tipos dos workspaces
-pnpm build          # Build dos aplicativos
-pnpm exec biome check .
+pnpm test                 # Testes de autenticação e backend
+pnpm check-types          # Verificação de tipos
+pnpm build                # Build dos aplicativos
+pnpm exec biome check .   # Lint e formatação
 ```
 
-Os testes do backend utilizam PGlite, credenciais fictícias e respostas simuladas dos serviços externos. Nenhum teste utiliza o banco de produção nem envia mensagens ou e-mails reais.
+Os testes do backend executam as migrações reais em um PostgreSQL em memória (PGlite), com os serviços externos simulados.
 
 ## Deploy
 
-O frontend é publicado no Cloudflare Workers e o backend na Vercel, com PostgreSQL no Neon.
+| Serviço  | Ambiente de produção                               |
+| -------- | -------------------------------------------------- |
+| Frontend | [Cloudflare Workers](https://fdb.raphaelelias.dev) |
+| Backend  | [Vercel](https://api-fdb.raphaelelias.dev)         |
+| Banco    | Neon PostgreSQL                                    |
 
-1. Configure os ambientes de produção e aplique `pnpm db:migrate` antes do deploy do backend.
-2. Publique o backend na Vercel com `apps/server` como diretório raiz.
-3. Configure `VITE_SERVER_URL` com a URL pública da API e execute `pnpm deploy:web` para publicar o frontend pelo CLI `cf`.
-4. Configure `CORS_ORIGIN` e `BETTER_AUTH_URL` com os endereços públicos correspondentes. Em produção, utilize HTTPS.
-5. Com as credenciais do bot configuradas, registre o webhook de produção com `pnpm --filter server telegram:webhook`.
-
-O deploy do frontend utiliza o arquivo `apps/web/cloudflare.config.ts`. As tabelas `rate_limit` e `request_limit` precisam existir antes da publicação do backend.
+1. Configure as variáveis de produção e execute `pnpm db:migrate` antes de publicar a API.
+2. Publique o backend na Vercel, usando `apps/server` como diretório raiz.
+3. Configure `BETTER_AUTH_URL` com a URL pública da API e `CORS_ORIGIN` com a URL do frontend. Use HTTPS e domínios do mesmo site.
+4. Configure `VITE_SERVER_URL` com a URL da API e execute `pnpm deploy:web`. O deploy usa o CLI `cf` e o arquivo `apps/web/cloudflare.config.ts`.
+5. Registre o webhook de produção com `pnpm --filter server telegram:webhook`.

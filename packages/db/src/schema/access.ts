@@ -1,10 +1,4 @@
-import {
-	index,
-	pgTable,
-	text,
-	timestamp,
-	uniqueIndex,
-} from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 
 export const invitation = pgTable("invitation", {
@@ -59,7 +53,7 @@ export const telegramLink = pgTable(
 		createdAt: timestamp("created_at").defaultNow().notNull(),
 	},
 	(table) => [
-		index("telegram_link_user_idx").on(table.userId),
+		uniqueIndex("telegram_link_user_unique_idx").on(table.userId),
 		uniqueIndex("telegram_link_telegram_user_idx").on(table.telegramUserId),
 	],
 );
