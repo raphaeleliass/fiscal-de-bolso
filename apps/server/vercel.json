@@ -1,0 +1,7 @@
+{
+	"functions": {
+		"index.mjs": {
+			"includeFiles": ".env.schema"
+		}
+	}
+}

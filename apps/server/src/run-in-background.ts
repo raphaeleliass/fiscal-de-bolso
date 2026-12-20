@@ -6,5 +6,12 @@ import { waitUntil } from "@vercel/functions";
  * promise simply runs.
  */
 export function runInBackground(work: Promise<unknown>) {
-	waitUntil(work.catch((error) => console.error(error)));
+	waitUntil(
+		work.catch((error) =>
+			console.error(
+				"Tarefa em segundo plano falhou",
+				error instanceof Error ? error.name : "Erro desconhecido",
+			),
+		),
+	);
 }

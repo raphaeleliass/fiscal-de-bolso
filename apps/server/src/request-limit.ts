@@ -13,14 +13,14 @@ export async function isWithinLimit(
 	windowMs: number,
 ) {
 	const expiresAt = new Date(Date.now() + windowMs);
-	const isExpired = sql`${requestLimit.expiresAt} <= now()`;
+	const isExpired = lte(requestLimit.expiresAt, sql`now()`);
 	const [current] = await db
 		.insert(requestLimit)
 		.values({ key, count: 1, expiresAt })
 		.onConflictDoUpdate({
 			target: requestLimit.key,
 			set: {
-				count: sql`CASE WHEN ${isExpired} THEN 1 ELSE ${requestLimit.count} + 1 END`,
+				count: sql`CASE WHEN ${isExpired} THEN 1 ELSE LEAST(${requestLimit.count} + 1, ${max + 1}) END`,
 				expiresAt: sql`CASE WHEN ${isExpired} THEN excluded.expires_at ELSE ${requestLimit.expiresAt} END`,
 			},
 		})
@@ -30,5 +30,5 @@ export async function isWithinLimit(
 		await db
 			.delete(requestLimit)
 			.where(lte(requestLimit.expiresAt, new Date()));
-	return (current?.count ?? 1) <= max;
+	return current !== undefined && current.count <= max;
 }

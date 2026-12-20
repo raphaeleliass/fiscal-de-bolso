@@ -3,7 +3,8 @@ import { createRoute, type OpenAPIHono } from "@hono/zod-openapi";
 import { sendEmail } from "../email";
 import { emailTemplate } from "../email-template";
 import { ENV } from "../env.server";
-import { requireAdmin } from "../modules/access/access.service";
+import { type AppEnv, requireAdmin } from "../middlewares/auth.middleware";
+import { hour, requireQuota } from "../middlewares/rate-limit.middleware";
 import { WaitlistRepository } from "../modules/waitlist/waitlist.repository";
 import {
 	waitlistInput,
@@ -14,6 +15,7 @@ import { WaitlistService } from "../modules/waitlist/waitlist.service";
 import { isWithinLimit } from "../request-limit";
 import { runInBackground } from "../run-in-background";
 import { db } from "../services";
+import { pageQuery, pageSize } from "./pagination";
 
 const oneHourMs = 60 * 60 * 1000;
 // Anyone can trigger these e-mails, so they get a small share of the sending
@@ -21,6 +23,8 @@ const oneHourMs = 60 * 60 * 1000;
 const maxRemovalEmailsPerDay = 30;
 
 async function sendRemovalEmail(email: string, removalUrl: string) {
+	const address = await hashInvitationToken(email);
+	if (!(await isWithinLimit(`removal-email:${address}`, 1, oneHourMs))) return;
 	const canSend = await isWithinLimit(
 		"removal-email",
 		maxRemovalEmailsPerDay,
@@ -35,7 +39,7 @@ async function sendRemovalEmail(email: string, removalUrl: string) {
 		email,
 		"Remover seu e-mail da lista de espera do Fiscal de Bolso",
 		`Recebemos um pedido para remover este e-mail da lista de espera. Abra este link em até 24 horas para confirmar: ${removalUrl}\n\nSe não foi você, ignore este e-mail; nada será removido.`,
-		`waitlist-removal:${await hashInvitationToken(email)}:${currentHour}`,
+		`waitlist-removal:${address}:${currentHour}`,
 		emailTemplate({
 			eyebrow: "PRIVACIDADE",
 			title: "Remover da lista de espera.",
@@ -58,7 +62,7 @@ const service = new WaitlistService(repository, {
 		runInBackground(sendRemovalEmail(email, removalUrl)),
 });
 
-export function registerWaitlistRoutes(app: OpenAPIHono) {
+export function registerWaitlistRoutes(app: OpenAPIHono<AppEnv>) {
 	app.openapi(
 		createRoute({
 			method: "post",
@@ -69,6 +73,7 @@ export function registerWaitlistRoutes(app: OpenAPIHono) {
 			responses: { 200: { description: "Inscrição recebida" } },
 		}),
 		async (c) => {
+			await requireQuota("waitlist:global", 300, hour);
 			await service.create(c.req.valid("json").email);
 			return c.json({ ok: true });
 		},
@@ -121,11 +126,14 @@ export function registerWaitlistRoutes(app: OpenAPIHono) {
 		createRoute({
 			method: "get",
 			path: "/api/admin/waitlist",
+			middleware: requireAdmin,
+			request: { query: pageQuery },
 			responses: { 200: { description: "Lista de espera" } },
 		}),
 		async (c) => {
-			await requireAdmin(c.req.raw.headers);
-			return c.json(await repository.list());
+			return c.json(
+				await repository.list(c.req.valid("query").offset, pageSize),
+			);
 		},
 	);
 }

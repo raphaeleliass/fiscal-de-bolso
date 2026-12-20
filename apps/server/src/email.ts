@@ -26,5 +26,9 @@ export async function sendEmail(
 			html,
 		}),
 	});
-	if (!response.ok) throw new Error(`Resend retornou ${response.status}`);
+	if (!response.ok) {
+		console.error("Resend rejeitou o envio de e-mail", response.status);
+		throw new Error(`Resend retornou ${response.status}`);
+	}
+	console.info("Resend aceitou o envio de e-mail");
 }

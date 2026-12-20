@@ -14,7 +14,7 @@ Object.assign(process.env, {
 	EMAIL_FROM: "test@example.invalid",
 	TELEGRAM_BOT_TOKEN: "1:fake-bot-token",
 	TELEGRAM_BOT_USERNAME: "fake_bot_username",
-	TELEGRAM_WEBHOOK_SECRET: "fake-webhook-secret",
+	TELEGRAM_WEBHOOK_SECRET: "fake-webhook-secret-at-least-32-chars",
 	GEMINI_API_KEY: "fake-gemini-key",
 });
 

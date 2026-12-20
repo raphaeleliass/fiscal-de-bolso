@@ -2,6 +2,71 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import app from "./app";
 
+test("rejeita corpos excessivos antes de validar ou consultar o banco", async () => {
+	const response = await app.request("/api/waitlist", {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ email: "a".repeat(40_000) }),
+	});
+	assert.equal(response.status, 413);
+});
+
+test("webhook sem segredo ou com segredo inválido é rejeitado antes do bot", async () => {
+	for (const secret of ["", "fake-webhook-secret-at-least-32-charz"]) {
+		const response = await app.request("/api/telegram/webhook", {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				"X-Telegram-Bot-Api-Secret-Token": secret,
+			},
+			body: "{}",
+		});
+		assert.equal(response.status, 401);
+	}
+});
+
+test("webhook autenticado descarta atualizações excessivas sem provocar reentrega", async () => {
+	const response = await app.request("/api/telegram/webhook", {
+		method: "POST",
+		headers: {
+			"Content-Type": "application/json",
+			"X-Telegram-Bot-Api-Secret-Token":
+				"fake-webhook-secret-at-least-32-chars",
+		},
+		body: JSON.stringify({ text: "a".repeat(140_000) }),
+	});
+	assert.equal(response.status, 200);
+	assert.deepEqual(await response.json(), { ok: true });
+});
+
+test("a validação pública de convites tem limite por IP", async () => {
+	for (let i = 0; i < 21; i++) {
+		const response = await app.request("/api/invitations/validate", {
+			method: "POST",
+			headers: { "Content-Type": "application/json", "x-real-ip": "10.4.0.1" },
+			body: JSON.stringify({ token: `invalid-${i}` }),
+		});
+		assert.equal(response.status, i < 20 ? 200 : 429);
+	}
+});
+
+test("redefinição é limitada por conta mesmo com IPs diferentes", async () => {
+	for (let i = 0; i < 7; i++) {
+		const response = await app.request("/api/auth/request-password-reset", {
+			method: "POST",
+			headers: {
+				"Content-Type": "application/json",
+				"x-real-ip": `10.5.0.${i + 1}`,
+			},
+			body: JSON.stringify({
+				email: "ataque@example.com",
+				redirectTo: "http://localhost:3001/reset-password",
+			}),
+		});
+		assert.equal(response.status, i < 6 ? 200 : 429);
+	}
+});
+
 test("cadastro sem convite é bloqueado na API", async () => {
 	const response = await app.request("/api/auth/sign-up/email", {
 		method: "POST",
@@ -86,7 +151,7 @@ test("criação e exclusão de despesas exigem sessão e origem permitida", asyn
 			body: JSON.stringify({ ...payload, amountCents }),
 		});
 	assert.equal((await create()).status, 401);
-	assert.equal((await create(undefined, 12.5)).status, 400);
+	assert.equal((await create(undefined, 12.5)).status, 401);
 	const createAt = (recordedAt: string) =>
 		app.request("/api/expenses", {
 			method: "POST",
@@ -94,9 +159,9 @@ test("criação e exclusão de despesas exigem sessão e origem permitida", asyn
 			body: JSON.stringify({ ...payload, recordedAt }),
 		});
 	const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-	assert.equal((await createAt(tomorrow)).status, 400);
-	assert.equal((await createAt("1999-12-31T23:00:00Z")).status, 400);
-	assert.equal((await createAt("ontem")).status, 400);
+	assert.equal((await createAt(tomorrow)).status, 401);
+	assert.equal((await createAt("1999-12-31T23:00:00Z")).status, 401);
+	assert.equal((await createAt("ontem")).status, 401);
 	assert.equal((await createAt(new Date().toISOString())).status, 401);
 	assert.equal((await create("https://invalid.example")).status, 403);
 	assert.equal(

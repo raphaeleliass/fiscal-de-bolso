@@ -1,8 +1,8 @@
 import type { Hook } from "@hono/zod-openapi";
-import type { Env } from "hono";
 import type { ZodType } from "zod";
+import type { AppEnv } from "./auth.middleware";
 
-export const validationHook: Hook<ZodType, Env, string, unknown> = (
+export const validationHook: Hook<ZodType, AppEnv, string, unknown> = (
 	result,
 	c,
 ) => {

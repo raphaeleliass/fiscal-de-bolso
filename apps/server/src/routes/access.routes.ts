@@ -4,15 +4,19 @@ import { and, desc, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { ENV } from "../env.server";
 import {
+	type AppEnv,
+	requireAdmin,
+	requireApprovedUser,
+	requireUser,
+} from "../middlewares/auth.middleware";
+import { day, hour, requireQuota } from "../middlewares/rate-limit.middleware";
+import {
 	confirmTelegramLink,
 	createInvitation,
 	createTelegramLink,
 	getTelegramLink,
 	listTelegramLinks,
 	listUsers,
-	requireAdmin,
-	requireApprovedUser,
-	requireUser,
 	revokeTelegramLink,
 	updateTelegramStatus,
 	updateUserStatus,
@@ -20,8 +24,10 @@ import {
 } from "../modules/access/access.service";
 import { resolveCategoryForUser } from "../modules/expenses/expense.service";
 import { db } from "../services";
+import { pageQuery, pageSize } from "./pagination";
 
 const idParam = z.object({ id: z.uuid() });
+const userIdParam = z.object({ id: z.string().min(1).max(128) });
 const emailInput = z.object({ email: z.email().max(254) });
 const statusInput = z.object({ status: z.enum(["approved", "rejected"]) });
 const userStatusInput = statusInput.extend({
@@ -62,26 +68,31 @@ const expenseColumns = {
 	recordedAt: expense.recordedAt,
 };
 
-export function registerAccessRoutes(app: OpenAPIHono) {
+export function registerAccessRoutes(app: OpenAPIHono<AppEnv>) {
 	app.openapi(
 		createRoute({
+			middleware: requireApprovedUser,
 			method: "get",
 			path: "/api/expenses",
+			request: { query: pageQuery },
 			responses: { 200: { description: "Despesas da conta" } },
 		}),
 		async (c) => {
-			const { session } = await requireApprovedUser(c.req.raw.headers);
+			const user = c.get("user");
 			return c.json(
 				await db
 					.select(expenseColumns)
 					.from(expense)
-					.where(eq(expense.userId, session.user.id))
-					.orderBy(desc(expense.recordedAt), desc(expense.id)),
+					.where(eq(expense.userId, user.id))
+					.orderBy(desc(expense.recordedAt), desc(expense.id))
+					.limit(pageSize)
+					.offset(c.req.valid("query").offset),
 			);
 		},
 	);
 	app.openapi(
 		createRoute({
+			middleware: requireApprovedUser,
 			method: "post",
 			path: "/api/expenses",
 			request: {
@@ -99,15 +110,16 @@ export function registerAccessRoutes(app: OpenAPIHono) {
 			responses: { 201: { description: "Despesa criada" } },
 		}),
 		async (c) => {
-			const { session } = await requireApprovedUser(c.req.raw.headers);
+			const user = c.get("user");
 			const { id, category, recordedAt, ...fields } = c.req.valid("json");
+			await requireQuota(`expense-write:${user.id}`, 120, hour);
 			const [created] = await db
 				.insert(expense)
 				.values({
 					...fields,
 					id,
-					category: await resolveCategoryForUser(session.user.id, category),
-					userId: session.user.id,
+					category: await resolveCategoryForUser(user.id, category),
+					userId: user.id,
 					recordedAt: recordedAt ? new Date(recordedAt) : new Date(),
 				})
 				.onConflictDoNothing()
@@ -116,7 +128,7 @@ export function registerAccessRoutes(app: OpenAPIHono) {
 			const [existing] = await db
 				.select(expenseColumns)
 				.from(expense)
-				.where(and(eq(expense.id, id), eq(expense.userId, session.user.id)))
+				.where(and(eq(expense.id, id), eq(expense.userId, user.id)))
 				.limit(1);
 			if (!existing)
 				throw new HTTPException(409, {
@@ -127,6 +139,7 @@ export function registerAccessRoutes(app: OpenAPIHono) {
 	);
 	app.openapi(
 		createRoute({
+			middleware: requireApprovedUser,
 			method: "patch",
 			path: "/api/expenses/{id}",
 			request: {
@@ -143,19 +156,20 @@ export function registerAccessRoutes(app: OpenAPIHono) {
 			responses: { 200: { description: "Despesa atualizada" } },
 		}),
 		async (c) => {
-			const { session } = await requireApprovedUser(c.req.raw.headers);
+			const user = c.get("user");
 			const { category, recordedAt, ...fields } = c.req.valid("json");
+			await requireQuota(`expense-write:${user.id}`, 120, hour);
 			const [updated] = await db
 				.update(expense)
 				.set({
 					...fields,
-					category: await resolveCategoryForUser(session.user.id, category),
+					category: await resolveCategoryForUser(user.id, category),
 					...(recordedAt ? { recordedAt: new Date(recordedAt) } : {}),
 				})
 				.where(
 					and(
 						eq(expense.id, c.req.valid("param").id),
-						eq(expense.userId, session.user.id),
+						eq(expense.userId, user.id),
 					),
 				)
 				.returning(expenseColumns);
@@ -167,19 +181,21 @@ export function registerAccessRoutes(app: OpenAPIHono) {
 
 	app.openapi(
 		createRoute({
+			middleware: requireApprovedUser,
 			method: "delete",
 			path: "/api/expenses/{id}",
 			request: { params: expenseId },
 			responses: { 200: { description: "Despesa excluída" } },
 		}),
 		async (c) => {
-			const { session } = await requireApprovedUser(c.req.raw.headers);
+			const user = c.get("user");
+			await requireQuota(`expense-write:${user.id}`, 120, hour);
 			await db
 				.delete(expense)
 				.where(
 					and(
 						eq(expense.id, c.req.valid("param").id),
-						eq(expense.userId, session.user.id),
+						eq(expense.userId, user.id),
 					),
 				);
 			return c.json({ ok: true });
@@ -206,6 +222,7 @@ export function registerAccessRoutes(app: OpenAPIHono) {
 
 	app.openapi(
 		createRoute({
+			middleware: requireUser,
 			method: "get",
 			path: "/api/access/me",
 			responses: {
@@ -214,11 +231,12 @@ export function registerAccessRoutes(app: OpenAPIHono) {
 			},
 		}),
 		async (c) => {
-			const { session, access } = await requireUser(c.req.raw.headers);
+			const user = c.get("user");
+			const access = c.get("access");
 			return c.json({
-				user: session.user,
+				user,
 				access,
-				telegram: await getTelegramLink(session.user.id),
+				telegram: await getTelegramLink(user.id),
 				telegramBotUrl:
 					ENV.TELEGRAM_BOT_USERNAME &&
 					ENV.TELEGRAM_BOT_TOKEN &&
@@ -230,36 +248,40 @@ export function registerAccessRoutes(app: OpenAPIHono) {
 	);
 	app.openapi(
 		createRoute({
+			middleware: requireAdmin,
 			method: "post",
 			path: "/api/admin/invitations",
 			request: { body: jsonBody(emailInput) },
 			responses: { 200: { description: "Convite enviado" } },
 		}),
 		async (c) => {
-			await requireAdmin(c.req.raw.headers);
+			const user = c.get("user");
+			await requireQuota(`invitation-send:${user.id}`, 20, day);
+			await requireQuota("invitation-send:global", 40, day);
 			return c.json(await createInvitation(c.req.valid("json").email));
 		},
 	);
 	app.openapi(
 		createRoute({
+			middleware: requireAdmin,
 			method: "get",
 			path: "/api/admin/users",
+			request: { query: pageQuery },
 			responses: { 200: { description: "Usuários" } },
 		}),
 		async (c) => {
-			await requireAdmin(c.req.raw.headers);
-			return c.json(await listUsers());
+			return c.json(await listUsers(c.req.valid("query").offset, pageSize));
 		},
 	);
 	app.openapi(
 		createRoute({
+			middleware: requireAdmin,
 			method: "post",
 			path: "/api/admin/users/{id}/status",
-			request: { params: idParam, body: jsonBody(userStatusInput) },
+			request: { params: userIdParam, body: jsonBody(userStatusInput) },
 			responses: { 200: { description: "Estado atualizado" } },
 		}),
 		async (c) => {
-			await requireAdmin(c.req.raw.headers);
 			return c.json(
 				await updateUserStatus(
 					c.req.valid("param").id,
@@ -271,61 +293,68 @@ export function registerAccessRoutes(app: OpenAPIHono) {
 	);
 	app.openapi(
 		createRoute({
+			middleware: requireApprovedUser,
 			method: "post",
 			path: "/api/telegram/link",
 			responses: { 200: { description: "Link para o bot" } },
 		}),
 		async (c) => {
-			const { session } = await requireUser(c.req.raw.headers);
-			return c.json(await createTelegramLink(session.user.id));
+			const user = c.get("user");
+			await requireQuota(`telegram-link:${user.id}`, 10, hour);
+			return c.json(await createTelegramLink(user.id));
 		},
 	);
 	app.openapi(
 		createRoute({
+			middleware: requireUser,
 			method: "delete",
 			path: "/api/telegram/link",
 			responses: { 200: { description: "Vínculo removido" } },
 		}),
 		async (c) => {
-			const { session } = await requireUser(c.req.raw.headers);
-			await revokeTelegramLink(session.user.id);
+			const user = c.get("user");
+			await revokeTelegramLink(user.id);
 			return c.json({ ok: true });
 		},
 	);
 	app.openapi(
 		createRoute({
+			middleware: requireApprovedUser,
 			method: "post",
 			path: "/api/telegram/link/{id}/confirm",
 			request: { params: idParam },
 			responses: { 200: { description: "Vínculo confirmado" } },
 		}),
 		async (c) => {
-			const { session } = await requireUser(c.req.raw.headers);
+			const user = c.get("user");
 			return c.json(
-				await confirmTelegramLink(session.user.id, c.req.valid("param").id),
+				await confirmTelegramLink(user.id, c.req.valid("param").id),
 			);
 		},
 	);
 	app.openapi(
 		createRoute({
+			middleware: requireAdmin,
 			method: "get",
 			path: "/api/admin/telegram-links",
+			request: { query: pageQuery },
 			responses: { 200: { description: "Vínculos Telegram" } },
 		}),
 		async (c) => {
-			await requireAdmin(c.req.raw.headers);
-			return c.json(await listTelegramLinks());
+			return c.json(
+				await listTelegramLinks(c.req.valid("query").offset, pageSize),
+			);
 		},
 	);
 	app.openapi(
 		createRoute({
+			middleware: requireAdmin,
 			method: "post",
 			path: "/api/admin/telegram-links/{id}/status",
 			request: { params: idParam, body: jsonBody(statusInput) },
 			responses: { 200: { description: "Vínculo atualizado" } },
 		}),
 		async (c) => {
-			await requireAdmin(c.req.raw.headers);
 			return c.json(
 				await updateTelegramStatus(
 					c.req.valid("param").id,

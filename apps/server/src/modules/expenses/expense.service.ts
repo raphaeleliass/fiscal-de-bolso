@@ -8,7 +8,12 @@ export async function resolveCategoryForUser(
 	userId: string,
 	rawCategory: string,
 ) {
-	if (!rawCategory.trim()) return null;
+	const known = matchKnownCategory(rawCategory, expenseCategories);
+	if (
+		known === null ||
+		expenseCategories.some((category) => category === known)
+	)
+		return known;
 	const usedCategories = await db
 		.selectDistinct({ category: expense.category })
 		.from(expense)

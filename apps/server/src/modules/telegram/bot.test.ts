@@ -17,10 +17,12 @@ telegramBot.botInfo = {
 } as typeof telegramBot.botInfo;
 
 const editedMessages: string[] = [];
+let replies = 0;
 let isAnswerFailing = false;
 telegramBot.api.config.use(async (_previous, method, payload) => {
 	if (method === "editMessageText")
 		editedMessages.push((payload as { text: string }).text);
+	if (method === "sendMessage") replies++;
 	if (method === "answerCallbackQuery" && isAnswerFailing)
 		throw new Error("query is too old");
 	return { ok: true, result: true } as never;
@@ -108,4 +110,22 @@ test("falha ao responder o botão não faz o Telegram reenviar o clique", async 
 		(await db.select().from(expense).where(eq(expense.id, "1:42:2"))).length,
 		1,
 	);
+});
+
+test("mensagens de um remetente desconhecido não geram respostas ilimitadas", async () => {
+	const before = replies;
+	const from = { id: 99, is_bot: false, first_name: "Teste" };
+	for (let i = 0; i < 31; i++) {
+		await telegramBot.handleUpdate({
+			update_id: ++updateId,
+			message: {
+				message_id: updateId,
+				date: Math.floor(Date.now() / 1000),
+				from,
+				chat: { id: 99, type: "private", first_name: "Teste" },
+				text: "12 Café",
+			},
+		});
+	}
+	assert.equal(replies - before, 30);
 });

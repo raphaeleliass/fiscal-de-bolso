@@ -6,7 +6,8 @@ import {
 	telegramLink,
 	userAccess,
 } from "@fiscal-de-bolso/db/schema/access";
-import { user } from "@fiscal-de-bolso/db/schema/auth";
+import { rateLimit, user } from "@fiscal-de-bolso/db/schema/auth";
+import { expense } from "@fiscal-de-bolso/db/schema/expense";
 import { eq, sql } from "drizzle-orm";
 import app from "./app";
 import { db } from "./services";
@@ -94,11 +95,107 @@ test("conta pendente não lê despesas; aprovada lê só as colunas usadas", asy
 	assert.deepEqual(Object.keys(listed ?? {}).sort(), columns);
 });
 
+test("middleware valida a sessão antes da operação e valida os dados autenticados", async () => {
+	const payload = {
+		id: "1836227e2dc84e03a9c2f6ee69d2cddb",
+		description: "Café",
+		category: "",
+		amountCents: 1250,
+	};
+	for (const invalid of [
+		{ amountCents: 12.5 },
+		{ recordedAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() },
+		{ recordedAt: "1999-12-31T23:00:00Z" },
+		{ recordedAt: "ontem" },
+	]) {
+		assert.equal(
+			(
+				await post(
+					"/api/expenses",
+					{ ...payload, ...invalid },
+					{ Cookie: memberCookie },
+				)
+			).status,
+			400,
+		);
+	}
+	// A forged identity header or an invalid session cookie does not authenticate a request.
+	const denied = await app.request("/api/expenses", {
+		headers: {
+			Cookie: "better-auth.session_token=invalid",
+			"X-User-Id": "admin",
+		},
+	});
+	assert.equal(denied.status, 401);
+	assert.equal(
+		(
+			await app.request("/api/admin/users", {
+				headers: { Cookie: memberCookie },
+			})
+		).status,
+		403,
+	);
+});
+
 test("sessão e usuário são lidos numa só consulta", async () => {
 	testState.queryCount = 0;
 	await app.request("/api/expenses", { headers: { Cookie: memberCookie } });
-	// Session with user, access, and the expenses themselves.
-	assert.equal(testState.queryCount, 3);
+	// Session with user, the abuse counter, access, and the expenses themselves.
+	assert.equal(testState.queryCount, 4);
+});
+
+test("limita a página de despesas e protege despesas de outra conta", async () => {
+	const other = await signUp("outro@x.test");
+	assert.equal(other.status, 200);
+	const cookie = sessionCookie(other);
+	const [owner] = await db
+		.select({ id: user.id })
+		.from(user)
+		.where(eq(user.email, "outro@x.test"));
+	assert.ok(owner);
+	await db
+		.update(userAccess)
+		.set({ status: "approved" })
+		.where(eq(userAccess.userId, owner.id));
+	const rows = Array.from({ length: 251 }, () => ({
+		id: crypto.randomUUID(),
+		userId: owner.id,
+		description: "Teste",
+		category: null,
+		amountCents: 100,
+		recordedAt: new Date(),
+	}));
+	await db.insert(expense).values(rows);
+	try {
+		const read = (offset: number) =>
+			app.request(`/api/expenses?offset=${offset}`, {
+				headers: { Cookie: cookie },
+			});
+		assert.equal(((await (await read(0)).json()) as unknown[]).length, 250);
+		assert.equal(((await (await read(250)).json()) as unknown[]).length, 1);
+		const id = rows[0]!.id;
+		assert.equal(
+			(
+				await app.request(`/api/expenses/${id}`, {
+					method: "PATCH",
+					headers: { Cookie: memberCookie, "Content-Type": "application/json" },
+					body: JSON.stringify({ description: "Ataque", category: "" }),
+				})
+			).status,
+			404,
+		);
+		await app.request(`/api/expenses/${id}`, {
+			method: "DELETE",
+			headers: { Cookie: memberCookie },
+		});
+		assert.equal(
+			(await db.select().from(expense).where(eq(expense.id, id)))[0]
+				?.description,
+			"Teste",
+		);
+	} finally {
+		await db.delete(user).where(eq(user.id, owner.id));
+	}
 });
 
 test("confirmar o vínculo não devolve dados internos", async () => {
@@ -256,6 +353,6 @@ test("tentativas de login são contadas no banco", async () => {
 			).status,
 		);
 	assert.deepEqual(statuses, [401, 401, 401, 429]);
-	const { rows } = await db.execute(sql`SELECT count FROM rate_limit`);
+	const rows = await db.select({ count: rateLimit.count }).from(rateLimit);
 	assert.equal(rows.length, 1);
 });

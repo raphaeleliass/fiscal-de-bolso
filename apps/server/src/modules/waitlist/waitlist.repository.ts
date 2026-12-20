@@ -6,8 +6,13 @@ import { desc, eq } from "drizzle-orm";
 export class WaitlistRepository {
 	constructor(private readonly db: Database) {}
 
-	list() {
-		return this.db.select().from(waitlist).orderBy(desc(waitlist.createdAt));
+	list(offset: number, limit: number) {
+		return this.db
+			.select()
+			.from(waitlist)
+			.orderBy(desc(waitlist.createdAt), waitlist.email)
+			.limit(limit)
+			.offset(offset);
 	}
 
 	async create(email: string) {

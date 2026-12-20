@@ -1,8 +1,10 @@
+import { timingSafeEqual } from "node:crypto";
 import { expense, expenseDraft } from "@fiscal-de-bolso/db/schema/expense";
 import { and, eq, gt, lte, sql } from "drizzle-orm";
 import { Bot, type Context as BotContext, webhookCallback } from "grammy";
-import type { Context } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import { ENV } from "../../env.server";
+import { isWithinLimit } from "../../request-limit";
 import { db } from "../../services";
 import {
 	getApprovedTelegramOwner,
@@ -36,6 +38,29 @@ export const bot = ENV.TELEGRAM_BOT_TOKEN
 	? new Bot(ENV.TELEGRAM_BOT_TOKEN)
 	: null;
 
+bot?.use(async (ctx, next) => {
+	if (ctx.chat?.type !== "private" || !ctx.from || ctx.from.is_bot) return;
+	if (!(await isWithinLimit(`telegram:sender:${ctx.from.id}`, 30, 60_000)))
+		return;
+	if (
+		!(await isWithinLimit(
+			`telegram:daily:${ctx.from.id}`,
+			300,
+			24 * 60 * 60_000,
+		))
+	)
+		return;
+	if (!(await isWithinLimit("telegram:global", 500, 60_000))) return;
+	await next();
+});
+
+async function canUseGemini(userId: string) {
+	return (
+		(await isWithinLimit(`gemini:user:${userId}`, 60, 24 * 60 * 60_000)) &&
+		(await isWithinLimit("gemini:global", 500, 24 * 60 * 60_000))
+	);
+}
+
 bot?.command("start", async (ctx) => {
 	if (ctx.chat.type !== "private" || !ctx.from) return;
 	const token = ctx.match.trim();
@@ -43,6 +68,10 @@ bot?.command("start", async (ctx) => {
 		await ctx.reply(
 			"Para conectar sua conta, abra o link gerado no painel do Fiscal de Bolso.",
 		);
+		return;
+	}
+	if (!/^[a-f0-9]{64}$/u.test(token)) {
+		await ctx.reply("Link inválido ou expirado. Gere outro no painel.");
 		return;
 	}
 	const linked = await receiveTelegramStart(
@@ -117,6 +146,8 @@ async function replyWithDraft(ctx: BotContext, draft: ExpenseDraft) {
 
 bot?.on("message:text", async (ctx) => {
 	if (ctx.chat.type !== "private") return;
+	if (Date.now() - ctx.message.date * 1000 > draftLifetimeMinutes * 60_000)
+		return;
 	const userId = await getApprovedTelegramOwner(String(ctx.from.id));
 	if (!userId) {
 		await ctx.reply("Conecte seu Telegram pelo painel e aguarde a aprovação.");
@@ -138,15 +169,27 @@ bot?.on("message:text", async (ctx) => {
 		return;
 	}
 	if (!draft) {
+		if (
+			!(await isWithinLimit(
+				`telegram:draft:${draftId}`,
+				1,
+				draftLifetimeMinutes * 60_000,
+			))
+		)
+			return;
 		const geminiKey = ENV.GEMINI_API_KEY;
-		const category = geminiKey
-			? await showTypingWhile(ctx, () =>
-					classifyExpense(geminiKey, entry.description),
-				).catch((error) => {
-					console.error("Falha ao classificar despesa:", error);
-					return "Sem categoria";
-				})
-			: "Sem categoria";
+		const category =
+			geminiKey && (await canUseGemini(userId))
+				? await showTypingWhile(ctx, () =>
+						classifyExpense(geminiKey, entry.description),
+					).catch((error) => {
+						console.error(
+							"Falha ao classificar despesa:",
+							error instanceof Error ? error.name : "Erro desconhecido",
+						);
+						return "Sem categoria";
+					})
+				: "Sem categoria";
 		draft = await createDraft(
 			draftId,
 			userId,
@@ -160,6 +203,8 @@ bot?.on("message:text", async (ctx) => {
 
 bot?.on("message:voice", async (ctx) => {
 	if (ctx.chat.type !== "private") return;
+	if (Date.now() - ctx.message.date * 1000 > draftLifetimeMinutes * 60_000)
+		return;
 	const userId = await getApprovedTelegramOwner(String(ctx.from.id));
 	if (!userId) {
 		await ctx.reply("Conecte seu Telegram pelo painel e aguarde a aprovação.");
@@ -173,7 +218,11 @@ bot?.on("message:voice", async (ctx) => {
 	}
 
 	const { duration, file_size } = ctx.message.voice;
-	if (duration > maxVoiceSeconds || (file_size ?? 0) > maxVoiceBytes) {
+	if (
+		duration <= 0 ||
+		duration > maxVoiceSeconds ||
+		(file_size ?? 0) > maxVoiceBytes
+	) {
 		await ctx.reply(
 			`Envie um áudio de até ${maxVoiceSeconds} segundos, ou escreva a despesa por texto. Exemplo: 12,50 Café.`,
 		);
@@ -188,6 +237,20 @@ bot?.on("message:voice", async (ctx) => {
 		return;
 	}
 	if (!draft) {
+		if (
+			!(await isWithinLimit(
+				`telegram:draft:${draftId}`,
+				1,
+				draftLifetimeMinutes * 60_000,
+			))
+		)
+			return;
+		if (!(await canUseGemini(userId))) {
+			await ctx.reply(
+				"Limite de áudios atingido. Registre a despesa por texto.",
+			);
+			return;
+		}
 		const geminiKey = ENV.GEMINI_API_KEY;
 		let entry: Awaited<ReturnType<typeof extractVoiceExpense>>;
 		try {
@@ -208,14 +271,29 @@ bot?.on("message:voice", async (ctx) => {
 					Number(audio.headers.get("content-length")) > maxVoiceBytes
 				)
 					throw new Error("Arquivo indisponível");
-				const bytes = Buffer.from(await audio.arrayBuffer());
-				if (bytes.length > maxVoiceBytes)
-					throw new Error("Arquivo excedeu o limite");
+				if (!audio.body) throw new Error("Arquivo indisponível");
+				const reader = audio.body.getReader();
+				const chunks: Uint8Array[] = [];
+				let size = 0;
+				while (true) {
+					const { done, value } = await reader.read();
+					if (done) break;
+					size += value.byteLength;
+					if (size > maxVoiceBytes) {
+						await reader.cancel();
+						throw new Error("Arquivo excedeu o limite");
+					}
+					chunks.push(value);
+				}
+				const bytes = Buffer.concat(chunks, size);
 				return extractVoiceExpense(geminiKey, bytes, "audio/ogg");
 			});
 		} catch (error) {
 			// The reply stays generic; the log says which step failed.
-			console.error("Falha ao processar áudio do Telegram:", error);
+			console.error(
+				"Falha ao processar áudio do Telegram:",
+				error instanceof Error ? error.name : "Erro desconhecido",
+			);
 			await ctx.reply(
 				"Não consegui processar o áudio. Tente novamente ou envie a despesa por texto.",
 			);
@@ -318,19 +396,38 @@ bot?.callbackQuery(/^expense:(save|cancel):([\d:]+)$/u, async (ctx) => {
 	let result = expiredDraftMessage;
 	if (action === "save") {
 		// Consumir o rascunho e gravar a despesa na mesma instrução torna o botão idempotente.
-		const saved = await db.execute(sql`
-			WITH draft AS (
-				DELETE FROM ${expenseDraft}
-				WHERE id = ${id} AND user_id = ${userId} AND expires_at > now()
-				RETURNING id, user_id, description, category, amount_cents, recorded_at
+		const draft = db.$with("draft").as(
+			db
+				.delete(expenseDraft)
+				.where(
+					and(
+						eq(expenseDraft.id, id),
+						eq(expenseDraft.userId, userId),
+						gt(expenseDraft.expiresAt, sql`now()`),
+					),
+				)
+				.returning(),
+		);
+		const saved = await db
+			.with(draft)
+			.insert(expense)
+			.select(
+				db
+					.select({
+						id: draft.id,
+						userId: draft.userId,
+						description: draft.description,
+						category: sql<
+							string | null
+						>`nullif(${draft.category}, 'Sem categoria')`.as("category"),
+						amountCents: draft.amountCents,
+						recordedAt: draft.recordedAt,
+					})
+					.from(draft),
 			)
-			INSERT INTO ${expense} (id, user_id, description, category, amount_cents, recorded_at)
-			SELECT id, user_id, description, NULLIF(category, 'Sem categoria'), amount_cents, recorded_at
-			FROM draft
-			ON CONFLICT (id) DO NOTHING
-			RETURNING id
-		`);
-		if (saved.rows.length) result = savedExpenseMessage;
+			.onConflictDoNothing({ target: expense.id })
+			.returning({ id: expense.id });
+		if (saved.length) result = savedExpenseMessage;
 	} else {
 		const cancelled = await db
 			.delete(expenseDraft)
@@ -363,6 +460,25 @@ const webhook =
 				timeoutMilliseconds: 20_000,
 			})
 		: null;
+
+export const authenticateTelegramWebhook: MiddlewareHandler = async (
+	c,
+	next,
+) => {
+	if (!webhook) return c.json({ error: "Bot não configurado" }, 503);
+	// grammY initializes the bot before checking its secret. Reject unauthenticated
+	// calls here so they cannot trigger Telegram API calls on a cold function.
+	const received = Buffer.from(
+		c.req.header("X-Telegram-Bot-Api-Secret-Token") ?? "",
+	);
+	const expected = Buffer.from(ENV.TELEGRAM_WEBHOOK_SECRET ?? "");
+	if (
+		received.length !== expected.length ||
+		!timingSafeEqual(received, expected)
+	)
+		return c.json({ error: "Não autorizado" }, 401);
+	await next();
+};
 
 export async function handleTelegramWebhook(c: Context) {
 	if (!webhook) return c.json({ error: "Bot não configurado" }, 503);

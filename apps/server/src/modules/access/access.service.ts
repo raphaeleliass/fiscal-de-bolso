@@ -5,43 +5,13 @@ import {
 	userAccess,
 } from "@fiscal-de-bolso/db/schema/access";
 import { user } from "@fiscal-de-bolso/db/schema/auth";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull, ne } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { sendEmail } from "../../email";
 import { emailTemplate } from "../../email-template";
 import { ENV } from "../../env.server";
-import { auth, db } from "../../services";
+import { db } from "../../services";
 import { maskEmail } from "./mask-email";
-
-export async function requireUser(headers: Headers) {
-	const session = await auth.api.getSession({ headers });
-	if (!session) throw new HTTPException(401, { message: "Sessão necessária" });
-	const [access] = await db
-		.select()
-		.from(userAccess)
-		.where(eq(userAccess.userId, session.user.id))
-		.limit(1);
-	if (!access)
-		throw new HTTPException(403, { message: "Acesso não autorizado" });
-	return { session, access };
-}
-
-export async function requireApprovedUser(headers: Headers) {
-	const current = await requireUser(headers);
-	if (current.access.status !== "approved")
-		throw new HTTPException(403, { message: "Conta sem acesso aprovado" });
-	return current;
-}
-
-export async function requireAdmin(headers: Headers) {
-	const current = await requireUser(headers);
-	if (current.access.role !== "admin" || current.access.status !== "approved") {
-		throw new HTTPException(403, {
-			message: "Acesso de administrador necessário",
-		});
-	}
-	return current;
-}
 
 export async function createInvitation(
 	email: string,
@@ -98,7 +68,7 @@ export async function createInvitation(
 	return { id, email: normalized };
 }
 
-export async function listUsers() {
+export async function listUsers(offset: number, limit: number) {
 	return db
 		.select({
 			id: user.id,
@@ -108,7 +78,10 @@ export async function listUsers() {
 			status: userAccess.status,
 		})
 		.from(userAccess)
-		.innerJoin(user, eq(userAccess.userId, user.id));
+		.innerJoin(user, eq(userAccess.userId, user.id))
+		.orderBy(user.id)
+		.limit(limit)
+		.offset(offset);
 }
 
 export async function updateUserStatus(
@@ -156,24 +129,37 @@ export async function createTelegramLink(userId: string) {
 	const token =
 		crypto.randomUUID().replaceAll("-", "") +
 		crypto.randomUUID().replaceAll("-", "");
-	const [existing] = await db
-		.select({ status: telegramLink.status })
-		.from(telegramLink)
-		.where(
-			and(eq(telegramLink.userId, userId), eq(telegramLink.status, "approved")),
-		)
-		.limit(1);
-	if (existing)
+	const linkId = crypto.randomUUID();
+	const tokenHash = await hashInvitationToken(token);
+	const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+	const [created] = await db
+		.insert(telegramLink)
+		.values({
+			id: linkId,
+			userId,
+			tokenHash,
+			expiresAt,
+		})
+		.onConflictDoUpdate({
+			target: telegramLink.userId,
+			set: {
+				id: linkId,
+				tokenHash,
+				expiresAt,
+				createdAt: new Date(),
+				status: "pending",
+				telegramUserId: null,
+				chatId: null,
+				telegramName: null,
+				telegramUsername: null,
+			},
+			setWhere: ne(telegramLink.status, "approved"),
+		})
+		.returning({ id: telegramLink.id });
+	if (!created)
 		throw new HTTPException(409, {
 			message: "Desvincule o Telegram atual antes de conectar outro",
 		});
-	await db.delete(telegramLink).where(eq(telegramLink.userId, userId));
-	await db.insert(telegramLink).values({
-		id: crypto.randomUUID(),
-		userId,
-		tokenHash: await hashInvitationToken(token),
-		expiresAt: new Date(Date.now() + 15 * 60 * 1000),
-	});
 	return { url: `https://t.me/${ENV.TELEGRAM_BOT_USERNAME}?start=${token}` };
 }
 
@@ -248,7 +234,7 @@ export async function getTelegramLink(userId: string) {
 	return links[0] ?? null;
 }
 
-export async function listTelegramLinks() {
+export async function listTelegramLinks(offset: number, limit: number) {
 	return db
 		.select({
 			id: telegramLink.id,
@@ -260,7 +246,10 @@ export async function listTelegramLinks() {
 			status: telegramLink.status,
 		})
 		.from(telegramLink)
-		.innerJoin(user, eq(telegramLink.userId, user.id));
+		.innerJoin(user, eq(telegramLink.userId, user.id))
+		.orderBy(telegramLink.id)
+		.limit(limit)
+		.offset(offset);
 }
 
 export async function updateTelegramStatus(
