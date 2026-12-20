@@ -1,12 +1,6 @@
 import { Link, useLocation } from "@tanstack/react-router";
 
 import { ModeToggle } from "./mode-toggle";
-import {
-	NavigationMenu,
-	NavigationMenuItem,
-	NavigationMenuLink,
-	NavigationMenuList,
-} from "./ui/navigation-menu";
 import UserMenu from "./user-menu";
 
 export default function Header() {
@@ -73,19 +67,23 @@ export default function Header() {
 				{landingPage && (
 					// The page is short and the hero already leads to the waitlist, so
 					// the section anchors only earn their space on wider screens.
-					<NavigationMenu
-						className="ml-auto hidden sm:flex"
-						aria-label="Nesta página"
-					>
-						<NavigationMenuList>
-							<NavigationMenuItem>
-								<NavigationMenuLink href="#na-web">Na web</NavigationMenuLink>
-							</NavigationMenuItem>
-							<NavigationMenuItem>
-								<NavigationMenuLink href="#duvidas">Dúvidas</NavigationMenuLink>
-							</NavigationMenuItem>
-						</NavigationMenuList>
-					</NavigationMenu>
+					<nav className="ml-auto hidden sm:flex" aria-label="Nesta página">
+						<ul className="flex list-none items-center">
+							{[
+								{ href: "#na-web", label: "Na web" },
+								{ href: "#duvidas", label: "Dúvidas" },
+							].map(({ href, label }) => (
+								<li key={href}>
+									<a
+										href={href}
+										className="hover:bg-muted focus:bg-muted focus-visible:ring-ring flex items-center p-3 text-sm outline-none focus-visible:ring-2 focus-visible:outline-1"
+									>
+										{label}
+									</a>
+								</li>
+							))}
+						</ul>
+					</nav>
 				)}
 				<div className="flex shrink-0 items-center gap-2">
 					{landingPage && (

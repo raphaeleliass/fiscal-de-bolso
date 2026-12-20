@@ -45,7 +45,7 @@ export function ExpenseLedger({
 	let remainingRows = visibleCount;
 	return (
 		<div className="flex flex-col">
-			{days.map((day, dayIndex) => {
+			{days.slice(0, visibleCount).map((day, dayIndex) => {
 				if (remainingRows <= 0) return null;
 				const dayExpenses = day.expenses.slice(0, remainingRows);
 				remainingRows -= dayExpenses.length;
@@ -124,9 +124,10 @@ function LedgerRow({
 }: LedgerRowProps) {
 	const isFromBot = isRecordedByBot(expense);
 	const time = formatTime(expense.recordedAt);
+	const amount = formatCurrency(expense.amountCents);
 	const accessibleName = [
 		expense.description,
-		formatCurrency(expense.amountCents),
+		amount,
 		expense.category ?? uncategorizedLabel.toLowerCase(),
 		isFromBot ? `${time}, pelo Telegram` : time,
 	].join(", ");
@@ -151,7 +152,7 @@ function LedgerRow({
 				aria-hidden="true"
 				className="pointer-events-none relative order-2 text-right text-sm font-semibold tabular-nums sm:order-none sm:col-start-4 sm:row-start-1"
 			>
-				{formatCurrency(expense.amountCents)}
+				{amount}
 			</span>
 			<span className="text-muted-foreground order-3 col-span-2 flex min-w-0 items-baseline gap-x-2 text-xs sm:contents sm:text-sm">
 				<span

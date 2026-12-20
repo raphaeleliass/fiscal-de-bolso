@@ -85,6 +85,7 @@ export const Route = createFileRoute("/_auth/dashboard/")({
 });
 
 const pageSize = 50;
+const emptyExpenses: Expense[] = [];
 
 type SheetState = {
 	/** Bumped on every open so the sheet's form state starts fresh. */
@@ -127,10 +128,12 @@ function LedgerPage() {
 
 	const { hiddenExpenseIds, deleteWithUndo } = useDeferredDelete();
 	// A refetch can still return expenses whose deletion is pending or just sent.
-	const allExpenses = useMemo(
-		() => (expenses.data ?? []).filter(({ id }) => !hiddenExpenseIds.has(id)),
-		[expenses.data, hiddenExpenseIds],
-	);
+	const allExpenses = useMemo(() => {
+		const rows = expenses.data ?? emptyExpenses;
+		return hiddenExpenseIds.size
+			? rows.filter(({ id }) => !hiddenExpenseIds.has(id))
+			: rows;
+	}, [expenses.data, hiddenExpenseIds]);
 	const currentMonthKey = monthKeyOf(new Date());
 	const monthKey =
 		search.mes && search.mes < currentMonthKey ? search.mes : currentMonthKey;
@@ -147,7 +150,10 @@ function LedgerPage() {
 		() => expensesInMonth(allExpenses, monthKey),
 		[allExpenses, monthKey],
 	);
-	const monthTotalCents = sumCents(monthExpenses);
+	const monthTotalCents = useMemo(
+		() => sumCents(monthExpenses),
+		[monthExpenses],
+	);
 	const categoryTotals = useMemo(
 		() => totalsByCategory(monthExpenses),
 		[monthExpenses],
@@ -160,12 +166,18 @@ function LedgerPage() {
 		() =>
 			isSearching
 				? allExpenses.filter(createSearchMatcher(searchText))
-				: monthExpenses.filter((expense) =>
-						matchesCategoryFilter(expense, search.categoria),
-					),
+				: search.categoria === undefined
+					? monthExpenses
+					: monthExpenses.filter((expense) =>
+							matchesCategoryFilter(expense, search.categoria),
+						),
 		[isSearching, allExpenses, searchText, monthExpenses, search.categoria],
 	);
-	const days = groupExpensesByDay(listedExpenses);
+	const today = new Date().setHours(0, 0, 0, 0);
+	const days = useMemo(
+		() => groupExpensesByDay(listedExpenses, new Date(today)),
+		[listedExpenses, today],
+	);
 	const categorySuggestions = useMemo(
 		() => suggestCategories(allExpenses),
 		[allExpenses],
