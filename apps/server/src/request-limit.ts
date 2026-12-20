@@ -1,5 +1,5 @@
 import { requestLimit } from "@fiscal-de-bolso/db/schema/request-limit";
-import { lte, sql } from "drizzle-orm";
+import { lte, or, sql } from "drizzle-orm";
 import { db } from "./services";
 
 /**
@@ -19,6 +19,8 @@ export async function isWithinLimit(
 		.values({ key, count: 1, expiresAt })
 		.onConflictDoUpdate({
 			target: requestLimit.key,
+			// Once saturated, rejected requests need no new row version.
+			setWhere: or(isExpired, lte(requestLimit.count, max)),
 			set: {
 				count: sql`CASE WHEN ${isExpired} THEN 1 ELSE LEAST(${requestLimit.count} + 1, ${max + 1}) END`,
 				expiresAt: sql`CASE WHEN ${isExpired} THEN excluded.expires_at ELSE ${requestLimit.expiresAt} END`,
