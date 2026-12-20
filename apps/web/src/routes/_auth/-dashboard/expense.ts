@@ -32,17 +32,11 @@ const dayWithYearFormat = new Intl.DateTimeFormat("pt-BR", {
 	month: "short",
 	year: "numeric",
 });
-const fullDateTimeFormat = new Intl.DateTimeFormat("pt-BR", {
-	dateStyle: "full",
-	timeStyle: "short",
-});
 
 export const formatCurrency = (amountCents: number) =>
 	currencyFormat.format(amountCents / 100);
 export const formatTime = (isoDate: string) =>
 	timeFormat.format(new Date(isoDate));
-export const formatFullDateTime = (isoDate: string) =>
-	fullDateTimeFormat.format(new Date(isoDate));
 
 // Amount fields accept "12,50", "12.50", "1.234,56" and "1234". Anything else
 // returns null rather than a guess, because a wrong amount is worse than none.
@@ -81,7 +75,9 @@ export function combineDateAndTime(dayKey: string, timeKey: string) {
 	const [, year, month, day] = dayMatch.map(Number);
 	const [, hours, minutes] = timeMatch.map(Number);
 	const combined = new Date(year, month - 1, day, hours, minutes);
-	return combined.getDate() === day ? combined : null;
+	return localDayKey(combined) === dayKey && localTimeKey(combined) === timeKey
+		? combined
+		: null;
 }
 
 export function shiftDays(date: Date, dayOffset: number) {
@@ -98,6 +94,21 @@ function dayLabel(date: Date, today: Date) {
 	return (
 		date.getFullYear() === today.getFullYear() ? dayFormat : dayWithYearFormat
 	).format(date);
+}
+
+// Keep cached changes in the same order as the API.
+export function upsertExpense(expenses: Expense[], savedExpense: Expense) {
+	const next = expenses.filter(({ id }) => id !== savedExpense.id);
+	const savedAt = Date.parse(savedExpense.recordedAt);
+	const position = next.findIndex((expense) => {
+		const recordedAt = Date.parse(expense.recordedAt);
+		return (
+			recordedAt < savedAt ||
+			(recordedAt === savedAt && expense.id < savedExpense.id)
+		);
+	});
+	next.splice(position === -1 ? next.length : position, 0, savedExpense);
+	return next;
 }
 
 // Expects expenses newest first, as the API returns them.

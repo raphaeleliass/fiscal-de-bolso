@@ -7,7 +7,7 @@ import {
 import { RiTelegram2Line } from "@remixicon/react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { LoadState } from "@/components/load-state";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -127,32 +127,49 @@ function LedgerPage() {
 
 	const { hiddenExpenseIds, deleteWithUndo } = useDeferredDelete();
 	// A refetch can still return expenses whose deletion is pending or just sent.
-	const allExpenses = (expenses.data ?? []).filter(
-		({ id }) => !hiddenExpenseIds.has(id),
+	const allExpenses = useMemo(
+		() => (expenses.data ?? []).filter(({ id }) => !hiddenExpenseIds.has(id)),
+		[expenses.data, hiddenExpenseIds],
 	);
 	const currentMonthKey = monthKeyOf(new Date());
 	const monthKey =
 		search.mes && search.mes < currentMonthKey ? search.mes : currentMonthKey;
 	const isCurrentMonth = monthKey === currentMonthKey;
-	const knownMonths = monthsWithExpenses(allExpenses);
+	const knownMonths = useMemo(
+		() => monthsWithExpenses(allExpenses),
+		[allExpenses],
+	);
 	const earliestMonthKey = knownMonths.at(-1);
 	const canGoBack =
 		earliestMonthKey !== undefined && monthKey > earliestMonthKey;
 
-	const monthExpenses = expensesInMonth(allExpenses, monthKey);
+	const monthExpenses = useMemo(
+		() => expensesInMonth(allExpenses, monthKey),
+		[allExpenses, monthKey],
+	);
 	const monthTotalCents = sumCents(monthExpenses);
-	const categoryTotals = totalsByCategory(monthExpenses);
+	const categoryTotals = useMemo(
+		() => totalsByCategory(monthExpenses),
+		[monthExpenses],
+	);
 	const uncategorizedCount =
 		categoryTotals.find(({ category }) => category === null)?.expenseCount ?? 0;
 
 	const isSearching = searchText.trim() !== "";
-	const listedExpenses = isSearching
-		? allExpenses.filter(createSearchMatcher(searchText))
-		: monthExpenses.filter((expense) =>
-				matchesCategoryFilter(expense, search.categoria),
-			);
+	const listedExpenses = useMemo(
+		() =>
+			isSearching
+				? allExpenses.filter(createSearchMatcher(searchText))
+				: monthExpenses.filter((expense) =>
+						matchesCategoryFilter(expense, search.categoria),
+					),
+		[isSearching, allExpenses, searchText, monthExpenses, search.categoria],
+	);
 	const days = groupExpensesByDay(listedExpenses);
-	const categorySuggestions = suggestCategories(allExpenses);
+	const categorySuggestions = useMemo(
+		() => suggestCategories(allExpenses),
+		[allExpenses],
+	);
 	const hasExpenses = allExpenses.length > 0;
 	const currentAccount = account.data;
 	const isTelegramConnected = currentAccount?.telegram?.status === "approved";

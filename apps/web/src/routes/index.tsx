@@ -1,5 +1,8 @@
 import { RiArrowUpLine } from "@remixicon/react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import Lenis from "lenis";
+import { useEffect } from "react";
+import "lenis/dist/lenis.css";
 import { BotDraft } from "@/components/landing-bot-draft";
 import { LandingTicker } from "@/components/landing-ticker";
 import {
@@ -84,6 +87,14 @@ const frequentQuestions = [
 const statementWallBars = Array.from({ length: 16 }, (_, bar) => bar);
 
 function HomeComponent() {
+	useEffect(() => {
+		const lenis = new Lenis({
+			autoRaf: true,
+			anchors: true,
+			respectReducedMotion: true,
+		});
+		return () => lenis.destroy();
+	}, []);
 	const landingScope = useLandingScrollMotion();
 	const { scope: heroScope, replay: handleReplayExample } =
 		useVoiceDemoMotion();

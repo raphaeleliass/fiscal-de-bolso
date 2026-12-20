@@ -1,10 +1,13 @@
 import { ENV } from "@/env.public";
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+	const headers = new Headers(init?.headers);
+	if (init?.body != null && !headers.has("Content-Type"))
+		headers.set("Content-Type", "application/json");
 	const response = await fetch(`${ENV.VITE_SERVER_URL}${path}`, {
 		...init,
 		credentials: "include",
-		headers: { "Content-Type": "application/json", ...init?.headers },
+		headers,
 	}).catch(() => {
 		throw new Error("Sem conexão com o servidor. Tente novamente.");
 	});
@@ -20,4 +23,18 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 		);
 	}
 	return body as T;
+}
+
+// Fetch bounded pages while preserving the complete ledger and admin lists.
+export async function apiList<T>(
+	path: string,
+	signal?: AbortSignal,
+): Promise<T[]> {
+	const pageSize = 250;
+	const rows: T[] = [];
+	for (let offset = 0; ; offset += pageSize) {
+		const page = await api<T[]>(`${path}?offset=${offset}`, { signal });
+		rows.push(...page);
+		if (page.length < pageSize) return rows;
+	}
 }

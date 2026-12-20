@@ -9,15 +9,20 @@ import {
 } from "@fiscal-de-bolso/ui/components/dropdown-menu";
 import { Skeleton } from "@fiscal-de-bolso/ui/components/skeleton";
 import { RiAccountCircleLine } from "@remixicon/react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { sessionQueryOptions } from "@/lib/session-query";
+import { clearStoredTelegramStartLink } from "@/routes/_auth/-dashboard/use-telegram-start-link";
 
 export default function UserMenu() {
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
-	const { data: session, isPending } = authClient.useSession();
+	const { data: session, isPending } = useQuery({
+		...sessionQueryOptions,
+		refetchOnWindowFocus: "always",
+	});
 
 	if (isPending) {
 		return <Skeleton className="h-11 w-11 sm:w-24" />;
@@ -73,6 +78,11 @@ export default function UserMenu() {
 										// Nothing of this account (session, expenses, admin
 										// lists) may show to whoever signs in next.
 										queryClient.clear();
+										queryClient.setQueryData(
+											sessionQueryOptions.queryKey,
+											null,
+										);
+										clearStoredTelegramStartLink();
 										navigate({
 											to: "/",
 										});

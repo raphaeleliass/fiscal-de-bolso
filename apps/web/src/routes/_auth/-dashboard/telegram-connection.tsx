@@ -31,7 +31,9 @@ export function TelegramConnection() {
 	const createLink = useCreateTelegramLink();
 	const confirmLink = useConfirmTelegramLink();
 	const unlinkTelegram = useUnlinkTelegram();
-	const { startLink, saveStartLink, clearStartLink } = useTelegramStartLink();
+	const { startLink, saveStartLink, clearStartLink } = useTelegramStartLink(
+		account.data?.user.id,
+	);
 	const [pendingConfirmation, setPendingConfirmation] =
 		useState<PendingConfirmation>(null);
 	const [now, setNow] = useState(Date.now);

@@ -8,6 +8,7 @@ import {
 	parseAmountToCents,
 	suggestCategories,
 	suggestCategoriesFor,
+	upsertExpense,
 } from "./expense";
 
 test("lê valores em formatos brasileiros e recusa o que não entende", () => {
@@ -62,6 +63,8 @@ test("lê data e hora dos campos e recusa datas impossíveis", () => {
 	);
 	assert.equal(combineDateAndTime("2026-02-31", "10:00"), null);
 	assert.equal(combineDateAndTime("2026-12-04", ""), null);
+	assert.equal(combineDateAndTime("2026-13-04", "10:00"), null);
+	assert.equal(combineDateAndTime("2026-12-04", "12:60"), null);
 });
 
 test("sugere as categorias da pessoa por uso e depois as do bot", () => {
@@ -144,4 +147,21 @@ test("sugere primeiro a categoria de despesas parecidas", () => {
 		suggestCategoriesFor(entry("Cinema", null), history, general),
 		general,
 	);
+});
+
+test("mantém a ordem cronológica ao salvar uma despesa retroativa ou alterar a data", () => {
+	const recent = expenseAt("2026-12-20T10:00:00Z", 100);
+	const middle = expenseAt("2026-12-15T10:00:00Z", 200);
+	const older = expenseAt("2026-12-01T10:00:00Z", 300);
+	assert.deepEqual(upsertExpense([recent, older], middle), [
+		recent,
+		middle,
+		older,
+	]);
+	const moved = { ...recent, recordedAt: "2026-11-01T10:00:00Z" };
+	assert.deepEqual(upsertExpense([recent, middle, older], moved), [
+		middle,
+		older,
+		moved,
+	]);
 });

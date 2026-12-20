@@ -10,7 +10,7 @@
 		"check-types": "vite build && tsc --noEmit",
 		"dev:bare": "vite dev",
 		"env:generate": "varlock codegen",
-		"deploy": "vite build && cf deploy ./dist",
+		"deploy": "cf deploy",
 		"dev": "vite dev"
 	},
 	"dependencies": {
@@ -42,6 +42,7 @@
 		"zod": "catalog:"
 	},
 	"devDependencies": {
+		"@cloudflare/vite-plugin": "2.0.0-rc.5",
 		"@fiscal-de-bolso/config": "workspace:*",
 		"@tanstack/react-router-devtools": "^1.167.3",
 		"@tanstack/router-plugin": "^1.169.0",

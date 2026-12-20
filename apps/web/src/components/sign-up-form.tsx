@@ -18,7 +18,6 @@ import { FormTextField } from "@/components/form-text-field";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { emailField, passwordField } from "@/lib/form-schemas";
-import { sessionQueryKey } from "@/lib/session-query";
 
 const signUpSchema = z.object({
 	name: z
@@ -86,7 +85,7 @@ export default function SignUpForm({
 			return;
 		}
 		// The guard cached "signed out" on the way here.
-		queryClient.removeQueries({ queryKey: sessionQueryKey });
+		queryClient.clear();
 		navigate({ to: "/dashboard" });
 		toast.success("Conta criada. Aguarde a aprovação do administrador.");
 	}

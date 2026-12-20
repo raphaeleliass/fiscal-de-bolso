@@ -16,7 +16,6 @@ import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 
 import Header from "@/components/header";
 import { SkipLink } from "@/components/skip-link";
-import SmoothScrollProvider from "@/components/smooth-scroll-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 
 import "../index.css";
@@ -64,15 +63,13 @@ function RootComponent() {
 				scriptProps={{ type: "application/json" }}
 			>
 				<SkipLink />
-				<SmoothScrollProvider enabled={pathname === "/"}>
-					<div
-						data-landing={pathname === "/" ? "" : undefined}
-						className="grid h-svh grid-rows-[auto_1fr] data-[landing]:h-auto data-[landing]:min-h-svh"
-					>
-						<Header />
-						<Outlet />
-					</div>
-				</SmoothScrollProvider>
+				<div
+					data-landing={pathname === "/" ? "" : undefined}
+					className="grid h-svh grid-rows-[auto_1fr] data-[landing]:h-auto data-[landing]:min-h-svh"
+				>
+					<Header />
+					<Outlet />
+				</div>
 				<Toaster
 					// The app's own icon set, so toasts match the rest of the interface.
 					icons={{

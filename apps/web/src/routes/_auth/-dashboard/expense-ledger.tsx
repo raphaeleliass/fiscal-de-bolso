@@ -35,11 +35,12 @@ export function ExpenseLedger({
 	onExpenseUpdated,
 }: ExpenseLedgerProps) {
 	const monthTotals = new Map<string, number>();
-	for (const day of days)
-		monthTotals.set(
-			dayMonthKey(day),
-			(monthTotals.get(dayMonthKey(day)) ?? 0) + day.totalCents,
-		);
+	if (showMonthHeadings)
+		for (const day of days)
+			monthTotals.set(
+				dayMonthKey(day),
+				(monthTotals.get(dayMonthKey(day)) ?? 0) + day.totalCents,
+			);
 
 	let remainingRows = visibleCount;
 	return (
@@ -166,7 +167,7 @@ function LedgerRow({
 				<span className="flex min-w-0 sm:col-start-3 sm:row-start-1">
 					<QuickCategoryButton
 						expense={expense}
-						suggestions={getCategorySuggestions(expense)}
+						getCategorySuggestions={getCategorySuggestions}
 						allCategories={allCategories}
 						onCategorized={onExpenseUpdated}
 					/>

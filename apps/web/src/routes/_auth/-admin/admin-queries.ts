@@ -4,7 +4,7 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import type { TelegramLink } from "@/lib/account";
-import { api } from "@/lib/api";
+import { api, apiList } from "@/lib/api";
 import type { Member, WaitlistEntry } from "./admin-types";
 
 export const adminQueryKeys = {
@@ -15,19 +15,19 @@ export const adminQueryKeys = {
 
 export const membersQueryOptions = queryOptions({
 	queryKey: adminQueryKeys.members,
-	queryFn: ({ signal }) => api<Member[]>("/api/admin/users", { signal }),
+	queryFn: ({ signal }) => apiList<Member>("/api/admin/users", signal),
 });
 
 export const telegramLinksQueryOptions = queryOptions({
 	queryKey: adminQueryKeys.telegramLinks,
 	queryFn: ({ signal }) =>
-		api<TelegramLink[]>("/api/admin/telegram-links", { signal }),
+		apiList<TelegramLink>("/api/admin/telegram-links", signal),
 });
 
 export const waitlistQueryOptions = queryOptions({
 	queryKey: adminQueryKeys.waitlist,
 	queryFn: ({ signal }) =>
-		api<WaitlistEntry[]>("/api/admin/waitlist", { signal }),
+		apiList<WaitlistEntry>("/api/admin/waitlist", signal),
 });
 
 export type Decision = "approved" | "rejected";

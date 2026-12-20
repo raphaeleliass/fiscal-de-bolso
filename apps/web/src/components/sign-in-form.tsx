@@ -14,7 +14,6 @@ import { FormTextField } from "@/components/form-text-field";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { emailField } from "@/lib/form-schemas";
-import { sessionQueryKey } from "@/lib/session-query";
 
 const signInSchema = z.object({
 	email: emailField(),
@@ -54,7 +53,7 @@ export default function SignInForm({
 			return;
 		}
 		// The guard cached "signed out" on the way here.
-		queryClient.removeQueries({ queryKey: sessionQueryKey });
+		queryClient.clear();
 		// Landing on the dashboard is the confirmation; no toast needed.
 		navigate({ to: "/dashboard" });
 	}

@@ -18,7 +18,7 @@ import { uncategorizedLabel } from "./month";
 type QuickCategoryButtonProps = {
 	expense: Expense;
 	/** Most likely first, for this expense. */
-	suggestions: string[];
+	getCategorySuggestions: (expense: Expense) => string[];
 	/** Every known category, listed under "Outra categoria". */
 	allCategories: string[];
 	onCategorized: (
@@ -47,7 +47,7 @@ const triggerSelector = "[data-category-trigger]";
  */
 export function QuickCategoryButton({
 	expense,
-	suggestions,
+	getCategorySuggestions,
 	allCategories,
 	onCategorized,
 }: QuickCategoryButtonProps) {
@@ -69,12 +69,17 @@ export function QuickCategoryButton({
 	const triggerRef = useRef<HTMLButtonElement>(null);
 	const hasJustSaved = useRef(false);
 	const currentCategory = expense.category;
-	const chips = [
-		...new Set([...(currentCategory ? [currentCategory] : []), ...suggestions]),
-	].slice(0, quickSuggestionCount);
-	const otherCategories = allCategories.filter(
-		(category) => !chips.includes(category),
-	);
+	const chips = isOpen
+		? [
+				...new Set([
+					...(currentCategory ? [currentCategory] : []),
+					...getCategorySuggestions(expense),
+				]),
+			].slice(0, quickSuggestionCount)
+		: [];
+	const otherCategories = isOpen
+		? allCategories.filter((category) => !chips.includes(category))
+		: [];
 
 	// Picking from the list saves at once, like a chip; a typed name waits
 	// for Salvar.

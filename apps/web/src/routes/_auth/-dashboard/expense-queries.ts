@@ -4,14 +4,14 @@ import {
 	useMutation,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { api } from "@/lib/api";
-import type { Expense } from "./expense";
+import { api, apiList } from "@/lib/api";
+import { type Expense, upsertExpense } from "./expense";
 
 export const expensesQueryKey = ["expenses"] as const;
 
 export const expensesQueryOptions = queryOptions({
 	queryKey: expensesQueryKey,
-	queryFn: ({ signal }) => api<Expense[]>("/api/expenses", { signal }),
+	queryFn: ({ signal }) => apiList<Expense>("/api/expenses", signal),
 });
 
 const expensePath = (expenseId: string) =>
@@ -31,11 +31,7 @@ export type ExpenseInput = {
 // instead of refetching the whole list.
 function putInCache(queryClient: QueryClient, savedExpense: Expense) {
 	queryClient.setQueryData<Expense[]>(expensesQueryKey, (expenses = []) =>
-		expenses.some(({ id }) => id === savedExpense.id)
-			? expenses.map((expense) =>
-					expense.id === savedExpense.id ? savedExpense : expense,
-				)
-			: [savedExpense, ...expenses],
+		upsertExpense(expenses, savedExpense),
 	);
 }
 
