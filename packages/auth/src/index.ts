@@ -4,7 +4,7 @@ import { invitation, userAccess } from "@fiscal-de-bolso/db/schema/access";
 import * as schema from "@fiscal-de-bolso/db/schema/auth";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
 
 export type AuthConfig = {
 	NODE_ENV?: string;
@@ -28,7 +28,12 @@ export function createAuth(
 				if (ctx.path !== "/sign-up/email") return;
 				const token = ctx.headers?.get("x-invitation-token");
 				const email = ctx.body?.email;
-				if (typeof token !== "string" || typeof email !== "string") {
+				if (
+					typeof token !== "string" ||
+					token.length > 256 ||
+					typeof email !== "string" ||
+					email.length > 254
+				) {
 					throw new APIError("FORBIDDEN", { message: "Convite necessário" });
 				}
 				const hash = await hashInvitationToken(token);
@@ -55,31 +60,48 @@ export function createAuth(
 				create: {
 					after: async (created, ctx) => {
 						const token = ctx?.headers?.get("x-invitation-token");
-						if (!token) return;
-						const hash = await hashInvitationToken(token);
-						const [accepted] = await database
-							.select()
-							.from(invitation)
-							.where(
-								and(
-									eq(invitation.tokenHash, hash),
-									isNull(invitation.acceptedAt),
-								),
-							)
-							.limit(1);
-						if (!accepted) return;
 						try {
-							await database.batch([
-								database.insert(userAccess).values({
-									userId: created.id,
-									role: accepted.role,
-									status: accepted.role === "admin" ? "approved" : "pending",
-								}),
+							if (!token)
+								throw new APIError("FORBIDDEN", {
+									message: "Convite necessário",
+								});
+							const hash = await hashInvitationToken(token);
+							// Consuming the invitation and assigning access are one atomic statement.
+							const claimed = database.$with("claimed").as(
 								database
 									.update(invitation)
-									.set({ acceptedAt: new Date() })
-									.where(eq(invitation.id, accepted.id)),
-							]);
+									.set({ acceptedAt: sql`now()` })
+									.where(
+										and(
+											eq(invitation.tokenHash, hash),
+											eq(invitation.email, created.email.trim().toLowerCase()),
+											gt(invitation.expiresAt, sql`now()`),
+											isNull(invitation.acceptedAt),
+										),
+									)
+									.returning({ role: invitation.role }),
+							);
+							const result = await database
+								.with(claimed)
+								.insert(userAccess, "userId", "role", "status")
+								.select(
+									database
+										.select({
+											userId: sql<string>`${created.id}`.as("user_id"),
+											role: claimed.role,
+											status: sql<
+												"approved" | "pending"
+											>`CASE WHEN ${eq(claimed.role, "admin")} THEN 'approved' ELSE 'pending' END`.as(
+												"status",
+											),
+										})
+										.from(claimed),
+								)
+								.returning({ userId: userAccess.userId });
+							if (!result.length)
+								throw new APIError("FORBIDDEN", {
+									message: "Convite inválido ou expirado",
+								});
 						} catch (error) {
 							// A user without access could neither enter nor sign up again.
 							await database
@@ -105,13 +127,21 @@ export function createAuth(
 		},
 		secret: env.BETTER_AUTH_SECRET,
 		baseURL: env.BETTER_AUTH_URL,
-		rateLimit: { storage: "database" },
+		rateLimit: {
+			storage: "database",
+			customRules: {
+				"/sign-in/email": { window: 10, max: 3 },
+				"/sign-up/email": { window: 60, max: 3 },
+				"/request-password-reset": { window: 60, max: 3 },
+			},
+		},
 		advanced: {
+			ipAddress: { ipAddressHeaders: ["x-real-ip"], ipv6Subnet: 64 },
 			// Reads a session and its user in one query instead of two.
 			database: { joins: true },
 			useSecureCookies: !localHttp,
 			defaultCookieAttributes: {
-				sameSite: localHttp ? "lax" : "none",
+				sameSite: "lax",
 				secure: !localHttp,
 				httpOnly: true,
 			},

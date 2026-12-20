@@ -27,7 +27,7 @@ test("origem adicional e cookies HTTP ficam restritos ao desenvolvimento", () =>
 		const options = createAuth(config, database).options;
 		assert.equal(options.advanced?.useSecureCookies, true);
 		assert.equal(options.advanced?.defaultCookieAttributes?.secure, true);
-		assert.equal(options.advanced?.defaultCookieAttributes?.sameSite, "none");
+		assert.equal(options.advanced?.defaultCookieAttributes?.sameSite, "lax");
 	}
 	const https = createAuth(
 		{ ...env, BETTER_AUTH_URL: "https://api.example.com" },
